@@ -648,6 +648,14 @@ def build_ids(rows):
     return ', '.join(sorted({build_id(r['fingerprint']) for r in rows if r.get('fingerprint')})) or '?'
 
 
+def nbuilds(rows):     # Table 1 coverage row; None (TBD) without data
+    return len({build_id(r['fingerprint']) for r in rows if r.get('fingerprint')}) or None
+
+
+def nruns(rows):
+    return len({r.get('run_arn') for r in rows} - {None}) or None
+
+
 DEFERRED = ['none', 'dozeidle', 'bucket']      # gaps whose callbacks are only deferred (no freezer, observer kept)
 
 
@@ -688,7 +696,7 @@ def per_unit(M):
         BD = boundary(rs)
         if BD:
             U['cte'][u] = st.median(BD['cte']) if BD['cte'] else None
-            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'check-to-effect %s\\,ms; overlap stale %s%s' % (
+            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'check-to-effect %s\\,ms; overlap later-read mismatch %s%s' % (
                 '%.1f' % U['cte'][u] if BD['cte'] else 'n/a', kn(*BD['k']('bnd', 'overlaps')),
                 ' (band schedule only)' if all('band' in r['_file'] for r in rs) else '')))
     # the other tests, so that every unit behind a reported trial has a row
@@ -939,6 +947,7 @@ def analyze(D):
         'PhysRooted': ('root status', {'True': 'rooted', 'False': 'not rooted'}.get(device(D['all'], 'rooted') or '', None)),
         'PhysSdk': ('API level', device(D['all'], 'sdk')),
         'PhysInstances': ('distinct physical units', len(inst) or None),
+        'PhysRuns': ('Pixel 8 Device Farm runs behind the reported trials', nruns(exp)),
         'PhysFreezerOffUnits': ('units with the freezer off before any run, of units with a known freezer state',
                                 kn(sum(not on for on in fu.values()), len(fu)) if fu else None),
         # the two unit denominators, named: units behind reported trials (= PhysInstances) and units whose default
@@ -962,6 +971,8 @@ def analyze(D):
         'PhysSamsungModel': ('S25 model number', tex(', '.join(sorted({r['device'].split()[-1] for r in R['s25']['trials'] if r.get('device')})) or None)),
         'PhysSamsungBuild': ('S25 build IDs', ', '.join('\\path{%s}' % b for b in build_ids(R['s25']['trials']).split(', ')) if R['s25']['trials'] else None),
         'PhysSamsungUnits': ('S25 units behind the reported trials', len({r.get('device_instance') for r in R['s25']['trials']} - {None}) or None),
+        'PhysSamsungBuilds': ('S25 distinct builds behind the reported trials', nbuilds(R['s25']['trials'])),
+        'PhysSamsungRuns': ('S25 Device Farm runs behind the reported trials', nruns(R['s25']['trials'])),
         'PhysSamsungFreezerOffUnits': ('S25 units with the freezer off by default / units with a known state', off(sfu)),
         'PhysSamsungFreezerOffTrialUnits': ('S25 units behind reported trials with the freezer off by default / those with a known state',
                                             off({u: on for u, on in sfu.items() if u in {r.get('device_instance') for r in R['s25']['trials']}})),
@@ -991,7 +1002,7 @@ def analyze(D):
         'PhysSamsungCteMsInt': ('S25 median check-to-effect interval, whole ms', '%.0f' % st.median(B25['cte']) if B25 and B25['cte'] else None),
         'PhysSamsungBndObsStale': ('S25 observation check, change before the action: stale/n', b25('obs', 'before_action')),
         'PhysSamsungBndBeforeCheckStale': ('S25 boundary check, change before the check: stale/n', b25('bnd', 'before_check')),
-        'PhysSamsungBndOverlapStale': ('S25 boundary check, change overlaps: stale/n', b25('bnd', 'overlaps')),
+        'PhysSamsungBndOverlapStale': ('S25 boundary check, change overlaps: later-read mismatches/n', b25('bnd', 'overlaps')),
         **{'PhysSamsungBndOverlapWall' + w.title()[:5]: ('S25 overlap trials by the number at the effect time: %s' % w, B25['wall_at'][('bnd', 'overlaps', w)] if B25 and B25['wall_at'] else None)
            for w in ('stale', 'fresh', 'undetermined')},
         'PhysSamsungFlagWrites': ('S25 flag probe: writes through the Contacts provider whose first callback has NOTIFY_NO_DELAY / trials', kn(*FL['writes'][:2]) if FL and FL['writes'][1] else None),
@@ -1023,6 +1034,8 @@ def analyze(D):
         'PhysNineBuild': ('Pixel 9 build IDs', ', '.join('\\path{%s}' % b for b in build_ids(P9['trials']).split(', ')) if P9['trials'] else None),
         'PhysNineAndroid': ('Pixel 9 Android release and SDK level', P9['android']),
         'PhysNineUnits': ('Pixel 9 units behind the reported trials', len({r.get('device_instance') for r in P9['trials']} - {None}) or None),
+        'PhysNineBuilds': ('Pixel 9 distinct builds behind the reported trials', nbuilds(P9['trials'])),
+        'PhysNineRuns': ('Pixel 9 Device Farm runs behind the reported trials', nruns(P9['trials'])),
         'PhysNineDeployTrials': ('Pixel 9 valid/attempted callback trials', kn(sum(z['valid'] for z in P9['deploy'].values()), sum(z['attempted'] for z in P9['deploy'].values())) if P9['deploy'] else None),
         'PhysNineBgMedian': ('Pixel 9 Contacts background unfrozen median callback delay', n9('contacts', 'bg_unfrozen')),
         'PhysNineFgMedian': ('Pixel 9 Contacts FGS median callback delay', n9('contacts', 'fg')),
@@ -1040,6 +1053,8 @@ def analyze(D):
         'PhysEightABuild': ('Pixel 8a build IDs', ', '.join('\\path{%s}' % b for b in build_ids(A8['tests']).split(', ')) if A8['tests'] else None),
         'PhysEightAAndroid': ('Pixel 8a Android release and SDK level', A8['android']),
         'PhysEightAUnits': ('Pixel 8a units behind the reported tests', A8['units'] or None),
+        'PhysEightABuilds': ('Pixel 8a distinct builds behind the reported tests', nbuilds(A8['tests'])),
+        'PhysEightARuns': ('Pixel 8a Device Farm runs behind the reported tests', nruns(A8['tests'])),
         'PhysEightACostDecisions': ('Pixel 8a per-source cost decisions', A8['cost_n'] or None),
         **{'PhysEightACost%s%s' % (s.title(), k): ('Pixel 8a %s: median ms, %s' % (s, w), f1(C8[s][key]) if s in C8 else None) for s in COST_SRC
            for k, key, w in (('Refresh', 'refresh', 'refresh of one fact'), ('Stamp', 'unchanged', 'StampCheck, source unchanged'),
@@ -1164,7 +1179,8 @@ def analyze(D):
         'PhysCteMsInt': ('B9 median check-to-effect interval, whole ms', f"{st.median(BD['cte']):.0f}" if BD.get('cte') else None),
         'PhysBndObsStale': ('B9 observation check, change before the action: stale/n', bk('obs', 'before_action')),
         'PhysBndBeforeCheckStale': ('B9 boundary check, change before the check: stale/n', bk('bnd', 'before_check')),
-        'PhysBndOverlapStale': ('B9 boundary check, change overlaps check or residual: stale/n', bk('bnd', 'overlaps')),
+        'PhysBndOverlapStale': ('B9 boundary check, change overlaps check or residual: later-read mismatches/n', bk('bnd', 'overlaps')),
+        'PhysBndOverlapN': ('B9 boundary-check trials whose change overlaps the check or residual', BD['k']('bnd', 'overlaps')[1] if BD and BD['k']('bnd', 'overlaps')[1] else None),
         **{'PhysBndOverlapWall' + w.title()[:5]: ('B9 overlap trials by the number at the effect time: %s' % w, BD['wall_at'][('bnd', 'overlaps', w)] if BD and BD['wall_at'] else None)
            for w in ('stale', 'fresh', 'undetermined')},
         'PhysBndBandTrials': ('B9 trials whose change was drawn in the band around the check', len(BD['band']) if BD and BD['band'] else None),
@@ -1304,9 +1320,11 @@ def tables(gen, R):
     if BD:
         store = ' The effect is %s.' % ' or '.join(sorted({'contacts': "a Data row of a separate raw contact, not Dana's",
                                                          'calllog': 'a call-log row'}[s] for s in BD['stores']))
-        store += " Overlaps: the change overlaps the check or the check-to-effect interval. Stale: the value used differs from Dana's number read right after the effect, as in Table~\\ref{tab:boundary}."
+        store += (" Overlaps: the change overlaps the check or the check-to-effect interval. Later read (mismatches/trials): the value used differs from"
+                  " Dana's number read right after the effect, as in Table~\\ref{tab:boundary}; for an overlapping change, a mismatch does not show"
+                  " that the effect was stale when it happened.")
         if BD['wall']:
-            store += (" Last column, a second reading: the number in the effect row against Dana's number at the effect's wall-clock time,"
+            store += (" At effect time: the number in the effect row against Dana's number at the effect's wall-clock time,"
                       " as stale/fresh/undetermined; undetermined: a change spans or ends at that time, so Dana's number at that instant is unknown.")
         if BD['band']:
             store += (' Rates depend on where the changes were injected: %d trial%s drew the change in a band around the check (planned'
@@ -1319,8 +1337,8 @@ def tables(gen, R):
             rows.append(f"{lab} & {kn(*BD['k'](m, w))} & {wall_at(m, w)}\\\\")
         rows += [f"change starts within 10\\,ms of check & {kn(*BD['bins']['near'])} & n/a\\\\", f"change starts 10 to 60\\,ms after check & {kn(*BD['bins']['late'])} & n/a\\\\"]
         rows += [f"excluded: {w} & {c} & \\\\" for w, c in sorted(BD['excluded'].items())]
-    table(gen, 'tab_phys_boundary.tex', 'Pixel~8: stale effects by where the change landed relative to the boundary check and the effect (stale/trials); median check-to-effect interval \\PhysCteMs\\,ms.' + store,
-          'lrr', "Placement of the change & Stale & At effect time", rows, 'B9 boundary trials')
+    table(gen, 'tab_phys_boundary.tex', 'Pixel~8: effects judged two ways, by where the change landed relative to the boundary check and the effect; median check-to-effect interval \\PhysCteMs\\,ms.' + store,
+          'lrr', "Placement of the change & Later read & At effect time", rows, 'B9 boundary trials')
 
     PF, rows = R['pitfalls'], []
     if PF:
@@ -1412,7 +1430,7 @@ def tables(gen, R):
         rows.append(r'\mgroup{2}{Action boundary (one unit; %d boundary-check changes over the planning window, %d in the band)}' % (S['bnd_changes'], len(B25['band'])))
         rows += ['observation check; change before action & stale %s\\\\' % kn(*B25['k']('obs', 'before_action')),
                  'boundary check; change before check & stale %s\\\\' % kn(*B25['k']('bnd', 'before_check')),
-                 'boundary check; change overlaps & stale %s; at effect time %s (stale/fresh/undet.)\\\\' % (kn(*B25['k']('bnd', 'overlaps')), wall('bnd', 'overlaps')),
+                 'boundary check; change overlaps & at effect time %s (stale/fresh/undet.); later-read mismatch %s\\\\' % (wall('bnd', 'overlaps'), kn(*B25['k']('bnd', 'overlaps'))),
                  'check-to-effect, median & %.1f\\,ms (%d trials)\\\\' % (st.median(B25['cte']), len(B25['cte']))]
     if FL:
         rows.append(r'\mgroup{2}{Who sets the no-delay flag (one unit, %d cases, %d trials each)}' % (FL['cases'], FL['per_case']))
@@ -1768,9 +1786,9 @@ def self_check():
                 bc('bnd', 1, 105, 112, num='A', _file='boundary-pilot-1800.jsonl')]
         m, _ = write(dict(empty, boundary=recs), gen); w = {k: x for k, (_, x) in m.items()}
         assert w['PhysBoundaryTrials'] == 8 and w['PhysCteMs'] == '30.0' and w['PhysBndBeforeCheckStale'] == '0/1', (w['PhysBoundaryTrials'], w['PhysCteMs'])
-        assert w['PhysBndOverlapStale'] == '1/2' and w['PhysBndObsStale'] == '1/1' and '\\PhysBoundarytrue' in tab('physical_macros.tex'), w['PhysBndOverlapStale']
+        assert w['PhysBndOverlapStale'] == '1/2' and w['PhysBndOverlapN'] == 2 and w['PhysBndObsStale'] == '1/1' and '\\PhysBoundarytrue' in tab('physical_macros.tex'), w['PhysBndOverlapStale']
         bt = tab('tab_phys_boundary.tex')
-        assert 'separate raw contact' in bt and 'after effect & 1/3' in bt and 'no change (control) & 0/1' in bt, bt
+        assert 'separate raw contact' in bt and 'Later read (mismatches/trials)' in bt and 'after effect & 1/3' in bt and 'no change (control) & 0/1' in bt, bt
         assert 'change overlaps & 1/2 & 1/0/1' in bt and 'change after effect & 1/3 & 0/2/1' in bt and 'before check & 0/1 & 0/1/0' in bt, bt
         assert '1 trial drew the change in a band around the check (planned offsets from $-5.0$ to $-5.0$' in bt, bt
         assert "VERSION moved in a control & 1" in bt and 'no effect row & 1' in bt and 'change not made & 1' in bt and 'effect row is not the value used & 1' in bt

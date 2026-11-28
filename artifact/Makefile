@@ -12,6 +12,7 @@ render:
 	$(PY) revision/deployment_summary.py >/dev/null
 	$(PY) followup/analyze.py
 	$(PY) physical/analyze_phys.py
+	$(PY) scripts/campaigns.py
 census:
 	$(AW_PYTHON) scripts/aw_census.py
 paper:
