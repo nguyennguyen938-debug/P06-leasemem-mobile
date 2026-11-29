@@ -385,6 +385,14 @@ def serve(port):
                     r = {"value": q.get("value"), "wall_ms": int(time.time() * 1000), "effect_start_ns": t, "effect_end_ns": t + 50000, "wall_offset_ms": off}
                 elif op == "stock_evidence":
                     r = {"start_ns": t, "watermark": "W1", "values": {"c.dana": "+15551110000"}, "end_ns": t + 1, "certified": False}
+                elif op.startswith("bracket_"):   # G24: a quiet volume, so both certificates are FRESH and nothing is stale
+                    vg = {"version": "fv1", "generation": 7, "start_ns": t, "end_ns": t + 50000, "wall_offset_ms": off, "wall_ms": int(time.time() * 1000)}
+                    rd = {"rows": [["11", "track_a.png", "5", "1"]], "values": {"m.latest": "track_a.png", "m.tracked": "track_a.png"},
+                          "ids": {"m.latest": [11], "m.tracked": [11]}, "max_gen_modified": 5, "start_ns": t, "end_ns": t + 900000,
+                          "wall_offset_ms": off, "at_wall_ms": q.get("at_wall_ms", 0)}
+                    cert = {"version": "fv1", "generation": 7, "clean": True, "verdict": "FRESH", "reason": "clean", "events": [], "missing": []}
+                    r = {"bracket_begin": vg, "bracket_query": rd, "bracket_end": dict(vg, clean=True),
+                         "bracket_validate": {"now": vg, "cached": rd["values"], "bracket": cert, "stamp": cert, "truth": rd}}[op]
                 elif op == "historical_validate":
                     r = {"verdicts": {}, "cost": {}}
                 elif op == "validate":

@@ -539,3 +539,37 @@ log stay excluded (AWS mode). G23 adds the `freezer_config` record above to ever
 python aws/devicefarm.py run B1 --device <Pixel 8a ARN> --args="--tag pixel8aa17" --estimate 45 ...
 python aws/devicefarm.py run B4 --device <Pixel 8a ARN> --args="--tag pixel8aa17" --estimate 12 ...
 ```
+
+## F10. G24: MediaStore bracket against the B4 race (28/11)
+
+Question (review of 28/11): on the MediaStore query path of B4, does a bracket that reads the volume's version and
+generation before and after the value query ever certify FRESH wrongly? Client SHA-256 04b2327a (adds the `bracket_*`
+loopback ops of `Revision.bracketOp`; every earlier op unchanged; the previous build 367e5771 is kept as
+`build/apk-backup/LeaseMemClient-v4-367e5771.apk`). Driver `physical/g24_bracket.py`, task `campaign.py G24 --tag <model>`,
+files `phys-g24-<tag>-bracket-HHMM.jsonl` (`exp` = `g24_bracket`).
+
+Per trial (20 rounds; each round runs the 3 write kinds of B4 x 5 positions once, order shuffled, seed 20261128):
+1. `bracket_begin`: V1 = `MediaStore.getVersion`, G1 = `MediaStore.getGeneration` (volume `external_primary`).
+2. `bracket_query`: one query of the `Pictures/lm/` images with `_id`, `_display_name`, `generation_modified`,
+   `date_added`; both media facts (`m.latest`, `m.tracked`) are computed from these rows exactly as `LmApp.read()` does.
+3. `bracket_end`: V2, G2. The bracket anchor is clean only if V1 == V2, G1 == G2 and no row read in step 2 has
+   `generation_modified` > G1.
+4. `bracket_validate` (after the write): one rule for both certificates, the bracket (V1, G1, clean flag) and StampCheck
+   as in B4 (V2, G2: the stamp read after the values), in this order: version now differs: UNKNOWN (`version`); a cached
+   row id is gone: CHANGED (`missing`); a row of the volume has `generation_modified` > G: CHANGED (`events`); anchor
+   not clean: UNKNOWN (`racy_anchor`); else FRESH (`clean`). The truth is a fresh query at the end. A wrong
+   certification is FRESH while a cached media fact differs from the truth.
+
+The mutator writes once per trial: `before1`, `b1_b2`, `b2_b3`, `after3` by the usual `mutate` between the client
+calls; `during2` by `mutate_at` (the mutator sleeps on the device until wall time AT = step 1 + 3.5 s and writes)
+while the client starts its query at AT + delta, delta seeded from -10 to 80 ms; the record keeps the write interval
+(`mut_start`, `mut_end`, device wall ms) and the query interval (client `ns()` plus `wall_offset_ms`), and
+`summary.actual` says where the write fell (`b1_b2`, `overlap`, `b2_b3`). `summary.row_ahead` flags a row seen in step 2
+with `generation_modified` above G2.
+
+Run (28/11): one Device Farm run on the Pixel 8a, Android 17, `--tag pixel8aa17`, user approval "Chạy máy thuê bằng credit"
+(CLAUDE.md: G24 only, 45 device minutes in total, the 30 free minutes first, then credit). `devicefarm.py run --credit-cap 45`
+skips the free-minute margin for this run only; its timeout must not exceed the cap, and after the run the ledger's
+`free` entry records `credit: true` and `beyond_free_max` (metered minutes the free-minute drop does not cover).
+`campaign.py` passes `P06_DEADLINE` (start + `--budget-min`) to the step; `g24_bracket.py` starts a round only if it
+should end 60 s before it, so a late run ends with whole rounds and an `exp` = `g24_stop` record.

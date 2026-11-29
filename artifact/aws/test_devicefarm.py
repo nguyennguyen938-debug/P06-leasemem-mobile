@@ -119,6 +119,28 @@ def test_parallel_and_free():
     st = state(); st.pop("other_runs"); st["free"] = 988.37; save(st)
 
 
+def test_credit():
+    """G24 (28/11): a credit run skips the free-minute margin but not its cap, and free minutes reaching 0 is no alarm."""
+    n0 = len(calls()); st = state()
+    st.update(free=30.0, other_runs={"arn:other-2": {"name": "b11-pilot", "status": "RUNNING", "jobTimeoutMinutes": 15}}); save(st)
+    try:
+        df.cmd_run(ns(credit_cap=20.0)); raise AssertionError("credit cap not enforced")
+    except SystemExit as e:
+        assert str(e) == "timeout 25 > credit cap 20 min; not sent", e
+    assert not scheduled(n0)
+    os.environ.update(FAKE_AWS_METERED="40", FAKE_AWS_CARD="1")     # free minutes do not cover the run: credit pays
+    try:
+        df.cmd_run(ns(credit_cap=45.0))
+    finally:
+        del os.environ["FAKE_AWS_METERED"], os.environ["FAKE_AWS_CARD"]
+    assert len(scheduled(n0)) == 1
+    led = df.ledger()
+    assert led[-3]["kind"] == "scheduled" and led[-3]["credit_cap"] == 45.0 and led[-3]["open_runs"] == [["b11-pilot", 15]], led[-3]
+    assert led[-1]["kind"] == "free" and led[-1]["credit"] and led[-1]["ok"] and led[-1]["beyond_free_max"] == 40.0, led[-1]
+    assert "CREDIT run, cap 45" in df.RUNLOG.read_text(encoding="utf-8")
+    st = state(); st.pop("other_runs"); st["free"] = 988.37; save(st)
+
+
 def test_card():
     """Metered minutes billed to the card (free minutes do not drop): every open P06 run is stopped."""
     st = state(); st["runs"]["arn:p06-B3-open"] = {"name": "p06-B3-open", "status": "RUNNING", "polls": 0, "stopped": False}; save(st)
@@ -183,7 +205,7 @@ def test_account():
 
 
 if __name__ == "__main__":
-    for t in (test_upload, test_run_b0, test_parallel_and_free, test_card, test_stop_paths, test_expired, test_account):
+    for t in (test_upload, test_run_b0, test_parallel_and_free, test_credit, test_card, test_stop_paths, test_expired, test_account):
         t(); print("ok", t.__name__, flush=True)
     bad = [c for c in calls() if c.get("model_errors")]
     assert not bad, bad

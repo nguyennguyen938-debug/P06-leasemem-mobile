@@ -138,6 +138,66 @@ public final class Revision {
         JSONObject vals=new JSONObject();for(String[] f:LmApp.FACTS)if(f[1].equals(src))vals.put(f[0],a.read(f[0]).val);
         o.put("values",vals);o.put("end_ns",ns());o.put("certified",false);return o;
     }
+    // ---- G24 (F10, 28/11): MediaStore bracket against the B4 race. One anchor per trial, in three steps the host can
+    // interleave with a write by another app: (1) getVersion and getGeneration of the volume; (2) one query of the
+    // Pictures/lm/ rows with generation_modified, from which both media facts are computed exactly as read() does;
+    // (3) getVersion and getGeneration again. Two certificates come from the same reads: the bracket (V1, G1; its
+    // anchor is clean only if V1==V2, G1==G2 and no row read in (2) has generation_modified > G1) and StampCheck as in
+    // B4 (values first, then the stamp: V2, G2). bracket_validate applies one rule to both, in this order:
+    // version now != V -> UNKNOWN(version); a cached row id gone -> CHANGED(missing); a row of the volume with
+    // generation_modified > G -> CHANGED(events); anchor not clean -> UNKNOWN(racy_anchor); else FRESH(clean).
+    // The verdict is per source (both media facts share it); the truth is a fresh query at the end.
+    static JSONObject br=new JSONObject();
+    static JSONObject brVG(LmApp a)throws Exception {
+        long t0=ns();String v=MediaStore.getVersion(a,LmApp.VOL);long g=MediaStore.getGeneration(a,LmApp.VOL);long t1=ns();
+        return new JSONObject().put("version",v).put("generation",g).put("start_ns",t0).put("end_ns",t1)
+            .put("wall_offset_ms",System.currentTimeMillis()-SystemClock.elapsedRealtime()).put("wall_ms",System.currentTimeMillis());
+    }
+    static JSONObject brRead(LmApp a,long atWall)throws Exception {
+        if(atWall>0){long w;while((w=atWall-System.currentTimeMillis())>2)Thread.sleep(1);while(System.currentTimeMillis()<atWall){}}
+        long off=System.currentTimeMillis()-SystemClock.elapsedRealtime();long t0=ns();
+        List<String[]> rows=a.q(MediaStore.Images.Media.getContentUri(LmApp.VOL),new String[]{"_id","_display_name","generation_modified","date_added"},
+            "relative_path=?",new String[]{"Pictures/lm/"},"date_added DESC, _id DESC");
+        long t1=ns();
+        JSONArray all=new JSONArray(),tr=new JSONArray(),rs=new JSONArray();List<String> names=new ArrayList<>();long mx=-1;
+        for(String[] x:rows){all.put(Long.parseLong(x[0]));rs.put(new JSONArray(Arrays.asList(x)));if(x[2]!=null)mx=Math.max(mx,Long.parseLong(x[2]));
+            if(x[1]!=null&&x[1].startsWith("track_")){names.add(x[1]);tr.put(Long.parseLong(x[0]));}}
+        Collections.sort(names);
+        JSONObject vals=new JSONObject().put("m.latest",rows.isEmpty()?"":String.valueOf(rows.get(0)[1])).put("m.tracked",String.join(",",names));
+        return new JSONObject().put("rows",rs).put("values",vals).put("ids",new JSONObject().put("m.latest",all).put("m.tracked",tr))
+            .put("max_gen_modified",mx).put("start_ns",t0).put("end_ns",t1).put("wall_offset_ms",off).put("at_wall_ms",atWall);
+    }
+    static JSONObject brVerdict(LmApp a,JSONObject now,String v,long g,boolean clean,Set<Long> ids,List<String[]> ev)throws Exception {
+        JSONArray e=new JSONArray();for(String[] x:ev)if(x[1]!=null&&Long.parseLong(x[1])>g)e.put(new JSONArray(Arrays.asList(x)));
+        Set<Long> miss=a.missing("media",ids);String verdict,reason;
+        if(!v.equals(now.getString("version"))){verdict="UNKNOWN";reason="version";}
+        else if(!miss.isEmpty()){verdict="CHANGED";reason="missing";}
+        else if(e.length()>0){verdict="CHANGED";reason="events";}
+        else if(!clean){verdict="UNKNOWN";reason="racy_anchor";}
+        else{verdict="FRESH";reason="clean";}
+        return new JSONObject().put("version",v).put("generation",g).put("clean",clean).put("verdict",verdict).put("reason",reason)
+            .put("events",e).put("missing",new JSONArray(miss));
+    }
+    static JSONObject bracketOp(LmApp a,JSONObject r)throws Exception {
+        String op=r.getString("op");
+        if(op.equals("bracket_begin")){br=new JSONObject();JSONObject b1=brVG(a);br.put("b1",b1);return b1;}
+        if(op.equals("bracket_query")){JSONObject b2=brRead(a,r.optLong("at_wall_ms",0));br.put("b2",b2);return b2;}
+        JSONObject b1=br.getJSONObject("b1"),b2=br.getJSONObject("b2");
+        long g1=b1.getLong("generation"),g2;
+        if(op.equals("bracket_end")){JSONObject b3=brVG(a);g2=b3.getLong("generation");
+            boolean clean=b1.getString("version").equals(b3.getString("version"))&&g1==g2&&b2.getLong("max_gen_modified")<=g1;
+            br.put("b3",b3);br.put("clean",clean);return new JSONObject(b3.toString()).put("clean",clean);}
+        if(op.equals("bracket_validate")){JSONObject b3=br.getJSONObject("b3");g2=b3.getLong("generation");
+            JSONObject now=brVG(a);
+            List<String[]> ev=a.q(MediaStore.Files.getContentUri(LmApp.VOL),new String[]{"_id","generation_modified","relative_path","_display_name"},
+                "generation_modified>?",new String[]{String.valueOf(Math.min(g1,g2))},"_id");
+            Set<Long> ids=new HashSet<>();JSONArray all=b2.getJSONObject("ids").getJSONArray("m.latest");for(int i=0;i<all.length();i++)ids.add(all.getLong(i));
+            JSONObject o=new JSONObject().put("now",now).put("cached",b2.getJSONObject("values"))
+                .put("bracket",brVerdict(a,now,b1.getString("version"),g1,br.getBoolean("clean"),ids,ev))
+                .put("stamp",brVerdict(a,now,b3.getString("version"),g2,true,ids,ev));
+            o.put("truth",brRead(a,0));return o;}
+        throw new IllegalArgumentException(op);
+    }
     static JSONObject tick(LmApp a)throws Exception {
         JSONObject o=new JSONObject();JSONArray pairs=new JSONArray();
         java.util.List<String[]> rows=a.q(CallLog.Calls.CONTENT_URI,new String[]{"_id"},"number LIKE '+1666%'",null,"_id");
@@ -157,6 +217,7 @@ public final class Revision {
         String op=r.getString("op");
         if(op.equals("stock_evidence"))return stockEvidence(a,r.getString("source"));
         if(op.equals("tick"))return tick(a);
+        if(op.startsWith("bracket_"))return bracketOp(a,r);
         if(op.equals("reference"))return referenceTrial(a,r.getString("scenario"));
         if(op.equals("refcall"))return ref(a,r.getString("method"),r.optString("value",null));
         if(op.equals("batch"))return batch(a,r.getString("mode"));

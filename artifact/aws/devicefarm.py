@@ -144,11 +144,21 @@ def stop_open_p06(why):
             stop_and_check(r["arn"], why)
 
 
-def check_free(run_arn, before, r):
+def check_free(run_arn, before, r, credit=False):
     """After a run: metered minutes come out of the free minutes first, so the free minutes must still be > 0 and
     have dropped by at least this run's metered minutes (others' runs can only make the drop larger). Otherwise
-    minutes may be going to the card: stop every open P06 run. Returns True when the check holds."""
+    minutes may be going to the card: stop every open P06 run. Returns True when the check holds.
+    credit (a run the user approved for credit): the free minutes may reach 0; record the drop and the part of the
+    metered minutes it does not cover (at most what went to credit; others' runs in the same window lower it)."""
     metered = dm(r)["metered"]
+    if credit:
+        after = free_minutes(); beyond = max(0.0, metered - (before - after))
+        ledger_add({"kind": "free", "run_arn": run_arn, "before": before, "after": after, "metered": metered, "ok": after >= 0,
+                    "credit": True, "beyond_free_max": round(beyond, 2)})
+        append_runlog("- %s AWS free minutes %s (CREDIT run): %.2f before, %.2f after, run metered %.2f; at most %.2f min beyond "
+                      "the free minutes (credit)" % (time.strftime("%H:%M"), run_arn, before, after, metered, beyond))
+        print("free minutes %.2f -> %.2f, metered %.2f, at most %.2f beyond free (credit run)" % (before, after, metered, beyond), flush=True)
+        return after >= 0
     for i in range(FREE_POLLS):            # the account figure may lag the run's end
         after = free_minutes(); ok = after > 0 and before - after >= metered - FREE_TOL_MIN
         if ok:
@@ -347,7 +357,13 @@ def cmd_run(a):
         raise SystemExit("%d P06 run(s) already active; at most %d in parallel" % (len(active), MAX_PARALLEL))
     free, held = free_minutes(), open_spend()
     left = free - sum(m for _, m in held) - timeout
-    if left < FREE_MARGIN_MIN:          # never let a run reach minutes charged to the card
+    cap = getattr(a, "credit_cap", None)
+    if cap is not None:
+        # credit run (G24, user approval of 28/11 in CLAUDE.md): this one run may go past the free minutes, which are
+        # still used first; its timeout, the most it can use, must fit the cap the user set
+        if timeout > cap:
+            raise SystemExit("timeout %d > credit cap %.0f min; not sent" % (timeout, cap))
+    elif left < FREE_MARGIN_MIN:          # never let a run reach minutes charged to the card
         raise SystemExit("free minutes: %.2f remaining - %.0f that %d open run(s) or session(s) may use - %d timeout = %.1f < %.0f; "
                          "not sent, tell the Orchestrator" % (free, sum(m for _, m in held), len(held), timeout, left, FREE_MARGIN_MIN))
     used, _ = minutes_used()
@@ -359,9 +375,12 @@ def cmd_run(a):
               executionConfiguration={"jobTimeoutMinutes": timeout, "videoCapture": False},
               configuration={"environmentVariables": [{"name": "P06_TASK", "value": a.task}, {"name": "P06_ARGS", "value": p06_args}]})["run"]
     ledger_add({"kind": "scheduled", "run_arn": run["arn"], "task": a.task, "args": p06_args, "device_arn": device,
-                "timeout_min": timeout, "estimate_min": est, "free_before": free, "profile": PROFILE, "project_arn": PROJECT_ARN})
-    append_runlog("- %s AWS schedule %s `%s` on %s: %s; timeout %d min (estimate %.0f); free minutes %.2f, open runs may use %.0f; P06 used %.1f; profile %s, project %s" % (
-        time.strftime("%H:%M"), a.task, p06_args, device, run["arn"], timeout, est, free, sum(m for _, m in held), used, PROFILE, PROJECT_ARN))
+                "timeout_min": timeout, "estimate_min": est, "free_before": free, "profile": PROFILE, "project_arn": PROJECT_ARN,
+                **({"credit_cap": cap, "open_runs": held} if cap is not None else {})})
+    append_runlog("- %s AWS schedule %s `%s` on %s: %s; timeout %d min (estimate %.0f); free minutes %.2f, open runs may use %.0f%s; P06 used %.1f; profile %s, project %s%s" % (
+        time.strftime("%H:%M"), a.task, p06_args, device, run["arn"], timeout, est, free, sum(m for _, m in held),
+        " (%s)" % ", ".join("%s %.0f" % x for x in held) if held else "", used, PROFILE, PROJECT_ARN,
+        "; CREDIT run, cap %.0f device min (free minutes first, then credit)" % cap if cap is not None else ""))
     print("scheduled", run["arn"], "timeout", timeout, flush=True)
     r = None
     try:
@@ -371,7 +390,7 @@ def cmd_run(a):
             stop_and_check(run["arn"], "runner ended before completion")
             r = aws("get-run", arn=run["arn"])["run"]
         record_final(run["arn"], r, a.task)
-    ok = check_free(run["arn"], free, r)
+    ok = check_free(run["arn"], free, r, credit=cap is not None)
     fetch(run["arn"])
     if not ok:
         raise SystemExit("free minutes did not drop by the run's metered minutes (or reached 0): every open P06 run was "
@@ -442,6 +461,8 @@ def main():
     s.add_argument("--package-arn", required=True); s.add_argument("--spec-arn", required=True); s.add_argument("--timeout", type=int)
     s.add_argument("--estimate", type=float); s.add_argument("--args", default="", help='P06_ARGS of one planned run, written --args="..." (see plan)')
     s.add_argument("--pilot", action="store_true"); s.add_argument("--allow-reboot", action="store_true"); s.set_defaults(f=cmd_run)
+    s.add_argument("--credit-cap", type=float, help="only for a run the user approved for credit (G24, CLAUDE.md 28/11): "
+                   "skip the free-minute margin; the timeout must not exceed this many device minutes")
     s = sp.add_parser("watch"); s.add_argument("run_arn"); s.add_argument("--timeout", type=int, default=MAX_TIMEOUT); s.set_defaults(f=cmd_watch)
     s = sp.add_parser("fetch"); s.add_argument("run_arn"); s.set_defaults(f=lambda a: fetch(a.run_arn))
     s = sp.add_parser("minutes"); s.set_defaults(f=cmd_minutes)

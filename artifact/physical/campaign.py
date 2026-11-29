@@ -48,11 +48,12 @@ DEBOUNCE = ("device_config set_sync_disabled_for_tests until_reboot; "
 
 
 F6_D = ("G14", "G15", "G16", "G17", "G18", "G19", "G20")   # F6 group D: Device Farm (or a lab phone)
+F10 = ("G24",)   # F10 (28/11): MediaStore bracket against the B4 race, files phys-g24-<tag>-*, Device Farm or a lab phone
 F6_L = ("L1", "L2", "L3", "L4")                              # F6 group L: a wiped lab phone on USB only (P06_TARGET=lab)
 
 
 def prefix(task, tag):
-    return (("phys-%s-%s" % ("l1" if task == "SMSDIAG" else task.lower(), tag + "-" if tag else "")) if task in F6_D + F6_L + ("SMSDIAG",)
+    return (("phys-%s-%s" % ("l1" if task == "SMSDIAG" else task.lower(), tag + "-" if tag else "")) if task in F6_D + F6_L + F10 + ("SMSDIAG",)
             else "b13-%s-" % tag if tag else "")
 
 
@@ -131,6 +132,8 @@ def steps(task, serial, out, hm, pilot, night, excluded, allow_reboot, trials=No
     if task == "G18":    # verified long Doze (driver/e2v3_gaps.py longdoze2, about 10 min a trial), freezer kept out (600 s)
         return [("longdoze", [PY, D + "/e2v3_gaps.py", serial, "longdoze2", str(n(10)), sd(2618001), o("longdoze")],
                  [stop_fgs, DEBOUNCE % 600000], o("longdoze"))]
+    if task == "G24":    # F10: bracket vs StampCheck, 3 write kinds x 5 write positions per round (physical/g24_bracket.py)
+        return [("bracket", [PY, P + "/g24_bracket.py", serial, o("bracket"), str(n(20))], [], o("bracket"))]
     if task == "G19":    # B2's Doze, restricted-bucket and revoked-permission gaps (Pixel 8 has them: for another --tag model)
         return sub("B2", ("gap-dozeidle", "gap-bucket", "gap-perm"))
     if task == "G20":    # source probes on Android 13 (emulator Table allcands, API 33: 105 trials): B0 probe, then B3 x 105
@@ -332,7 +335,7 @@ def main():
         # L1 on Device Farm (24/11): the Pixel 8a, Android 17 lets the mutator hold the SMS role (B0 run bee6de31), so SMS
         # is kept for this run only (lmdrv reads P06_INCLUDE_SMS); the mutator writes the SMS provider, it never sends
         os.environ["P06_INCLUDE_SMS"] = "1"
-    if a.task in F6_D and not lmdrv.AWS:
+    if a.task in F6_D + F10 and not lmdrv.AWS:
         raise SystemExit("%s runs on Device Farm (P06_TARGET=aws) or a lab phone (P06_TARGET=lab), never on a personal phone" % a.task)
     out_root = Path(a.out_root).resolve()
     if ADB_IS_FAKE and out_root == (A / "results").resolve():
@@ -378,6 +381,8 @@ def main():
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(snapshot(d)), encoding="utf-8"); snap = json.loads(STATE.read_text(encoding="utf-8"))
     env = dict(os.environ, P06_FG_PAUSE_FILE=str(PAUSE), **({"P06_ALLOW_REBOOT": "1"} if a.allow_reboot else {}))
+    if a.budget_min is not None:     # a driver that can stop between rounds (G24) ends before the Device Farm timeout
+        env["P06_DEADLINE"] = "%.0f" % (t_start + a.budget_min * 60)
     status, failed = 0, []
     try:
         if a.task == "cleanup":                 # end of the campaign: remove P06 apps from the test user only

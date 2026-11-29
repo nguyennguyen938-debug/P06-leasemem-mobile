@@ -1,0 +1,300 @@
+0 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+0 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+0 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+0 delete during2 ok UNKNOWN FRESH [] b1_b2
+0 delete before1 ok FRESH FRESH [] 
+0 delete after3 ok CHANGED CHANGED ['m.latest'] 
+0 update after3 ok CHANGED CHANGED ['m.tracked'] 
+0 insert before1 ok FRESH FRESH [] 
+0 insert after3 ok CHANGED CHANGED ['m.latest'] 
+0 insert b1_b2 ok CHANGED FRESH [] 
+0 update before1 ok FRESH FRESH [] 
+0 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+0 delete b1_b2 ok UNKNOWN FRESH [] 
+0 update b1_b2 ok CHANGED FRESH [] 
+0 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+1 delete before1 ok FRESH FRESH [] 
+1 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+1 insert b1_b2 ok CHANGED FRESH [] 
+1 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+1 delete after3 ok CHANGED CHANGED ['m.latest'] 
+1 delete b1_b2 ok UNKNOWN FRESH [] 
+1 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+1 update b1_b2 ok CHANGED FRESH [] 
+1 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+1 update before1 ok FRESH FRESH [] 
+1 insert after3 ok CHANGED CHANGED ['m.latest'] 
+1 insert before1 ok FRESH FRESH [] 
+1 update after3 ok CHANGED CHANGED ['m.tracked'] 
+1 insert during2 ok CHANGED FRESH [] overlap
+1 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+2 update after3 ok CHANGED CHANGED ['m.tracked'] 
+2 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+2 update b1_b2 ok CHANGED FRESH [] 
+2 insert during2 ok CHANGED FRESH [] overlap
+2 delete after3 ok CHANGED CHANGED ['m.latest'] 
+2 delete b1_b2 ok UNKNOWN FRESH [] 
+2 delete before1 ok FRESH FRESH [] 
+2 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+2 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+2 update before1 ok FRESH FRESH [] 
+2 insert b1_b2 ok CHANGED FRESH [] 
+2 delete during2 ok UNKNOWN FRESH [] overlap
+2 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+2 insert after3 ok CHANGED CHANGED ['m.latest'] 
+2 insert before1 ok FRESH FRESH [] 
+3 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+3 update b1_b2 ok CHANGED FRESH [] 
+3 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+3 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+3 delete b1_b2 ok UNKNOWN FRESH [] 
+3 insert b1_b2 ok CHANGED FRESH [] 
+3 insert after3 ok CHANGED CHANGED ['m.latest'] 
+3 delete after3 ok CHANGED CHANGED ['m.latest'] 
+3 delete before1 ok FRESH FRESH [] 
+3 update before1 ok FRESH FRESH [] 
+3 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+3 insert before1 ok FRESH FRESH [] 
+3 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+3 update after3 ok CHANGED CHANGED ['m.tracked'] 
+3 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+4 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+4 delete before1 ok FRESH FRESH [] 
+4 delete during2 ok UNKNOWN FRESH [] b1_b2
+4 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+4 delete after3 ok CHANGED CHANGED ['m.latest'] 
+4 update b1_b2 ok CHANGED FRESH [] 
+4 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+4 insert before1 ok FRESH FRESH [] 
+4 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+4 delete b1_b2 ok UNKNOWN FRESH [] 
+4 insert b1_b2 ok CHANGED FRESH [] 
+4 insert after3 ok CHANGED CHANGED ['m.latest'] 
+4 update after3 ok CHANGED CHANGED ['m.tracked'] 
+4 update before1 ok FRESH FRESH [] 
+4 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+5 update after3 ok CHANGED CHANGED ['m.tracked'] 
+5 insert before1 ok FRESH FRESH [] 
+5 update b1_b2 ok CHANGED FRESH [] 
+5 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+5 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+5 delete before1 ok FRESH FRESH [] 
+5 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+5 update before1 ok FRESH FRESH [] 
+5 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+5 delete b1_b2 ok UNKNOWN FRESH [] 
+5 delete during2 ok UNKNOWN FRESH [] b1_b2
+5 delete after3 ok CHANGED CHANGED ['m.latest'] 
+5 insert after3 ok CHANGED CHANGED ['m.latest'] 
+5 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+5 insert b1_b2 ok CHANGED FRESH [] 
+6 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+6 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+6 update b1_b2 ok CHANGED FRESH [] 
+6 insert after3 ok CHANGED CHANGED ['m.latest'] 
+6 insert before1 ok FRESH FRESH [] 
+6 update after3 ok CHANGED CHANGED ['m.tracked'] 
+6 delete b1_b2 ok UNKNOWN FRESH [] 
+6 delete before1 ok FRESH FRESH [] 
+6 delete after3 ok CHANGED CHANGED ['m.latest'] 
+6 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+6 update before1 ok FRESH FRESH [] 
+6 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+6 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+6 insert b1_b2 ok CHANGED FRESH [] 
+6 delete during2 ok UNKNOWN FRESH [] overlap
+7 update after3 ok CHANGED CHANGED ['m.tracked'] 
+7 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+7 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+7 delete before1 ok FRESH FRESH [] 
+7 insert before1 ok FRESH FRESH [] 
+7 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+7 delete b1_b2 ok UNKNOWN FRESH [] 
+7 insert b1_b2 ok CHANGED FRESH [] 
+7 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+7 update during2 ok CHANGED FRESH [] overlap
+7 update b1_b2 ok CHANGED FRESH [] 
+7 delete after3 ok CHANGED CHANGED ['m.latest'] 
+7 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+7 insert after3 ok CHANGED CHANGED ['m.latest'] 
+7 update before1 ok FRESH FRESH [] 
+8 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+8 update before1 ok FRESH FRESH [] 
+8 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+8 insert after3 ok CHANGED CHANGED ['m.latest'] 
+8 update after3 ok CHANGED CHANGED ['m.tracked'] 
+8 delete after3 ok CHANGED CHANGED ['m.latest'] 
+8 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+8 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+8 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+8 insert b1_b2 ok CHANGED FRESH [] 
+8 delete before1 ok FRESH FRESH [] 
+8 insert before1 ok FRESH FRESH [] 
+8 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+8 update b1_b2 ok CHANGED FRESH [] 
+8 delete b1_b2 ok UNKNOWN FRESH [] 
+9 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+9 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+9 insert after3 ok CHANGED CHANGED ['m.latest'] 
+9 delete b1_b2 ok UNKNOWN FRESH [] 
+9 update after3 ok CHANGED CHANGED ['m.tracked'] 
+9 insert b1_b2 ok CHANGED FRESH [] 
+9 update before1 ok FRESH FRESH [] 
+9 delete after3 ok CHANGED CHANGED ['m.latest'] 
+9 delete during2 ok UNKNOWN FRESH [] overlap
+9 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+9 insert before1 ok FRESH FRESH [] 
+9 delete before1 ok FRESH FRESH [] 
+9 update b1_b2 ok CHANGED FRESH [] 
+9 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+9 update during2 ok CHANGED FRESH [] overlap
+10 delete before1 ok FRESH FRESH [] 
+10 update after3 ok CHANGED CHANGED ['m.tracked'] 
+10 update before1 ok FRESH FRESH [] 
+10 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+10 insert before1 ok FRESH FRESH [] 
+10 delete after3 ok CHANGED CHANGED ['m.latest'] 
+10 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+10 update during2 ok CHANGED FRESH [] overlap
+10 insert b1_b2 ok CHANGED FRESH [] 
+10 update b1_b2 ok CHANGED FRESH [] 
+10 delete b1_b2 ok UNKNOWN FRESH [] 
+10 insert during2 ok CHANGED FRESH [] overlap
+10 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+10 insert after3 ok CHANGED CHANGED ['m.latest'] 
+10 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+11 update during2 ok CHANGED FRESH [] b1_b2
+11 insert b1_b2 ok CHANGED FRESH [] 
+11 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+11 delete during2 ok UNKNOWN FRESH [] b1_b2
+11 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+11 update before1 ok FRESH FRESH [] 
+11 delete after3 ok CHANGED CHANGED ['m.latest'] 
+11 update b1_b2 ok CHANGED FRESH [] 
+11 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+11 delete before1 ok FRESH FRESH [] 
+11 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+11 insert after3 ok CHANGED CHANGED ['m.latest'] 
+11 delete b1_b2 ok UNKNOWN FRESH [] 
+11 update after3 ok CHANGED CHANGED ['m.tracked'] 
+11 insert before1 ok FRESH FRESH [] 
+12 delete b1_b2 ok UNKNOWN FRESH [] 
+12 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+12 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+12 update b1_b2 ok CHANGED FRESH [] 
+12 update before1 ok FRESH FRESH [] 
+12 delete before1 ok FRESH FRESH [] 
+12 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+12 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+12 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+12 delete after3 ok CHANGED CHANGED ['m.latest'] 
+12 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+12 insert before1 ok FRESH FRESH [] 
+12 insert b1_b2 ok CHANGED FRESH [] 
+12 update after3 ok CHANGED CHANGED ['m.tracked'] 
+12 insert after3 ok CHANGED CHANGED ['m.latest'] 
+13 delete after3 ok CHANGED CHANGED ['m.latest'] 
+13 insert b1_b2 ok CHANGED FRESH [] 
+13 insert before1 ok FRESH FRESH [] 
+13 update before1 ok FRESH FRESH [] 
+13 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+13 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+13 insert after3 ok CHANGED CHANGED ['m.latest'] 
+13 delete before1 ok FRESH FRESH [] 
+13 update b1_b2 ok CHANGED FRESH [] 
+13 delete b1_b2 ok UNKNOWN FRESH [] 
+13 update after3 ok CHANGED CHANGED ['m.tracked'] 
+13 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+13 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+13 delete during2 ok UNKNOWN FRESH [] b1_b2
+13 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+14 delete b1_b2 ok UNKNOWN FRESH [] 
+14 update before1 ok FRESH FRESH [] 
+14 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+14 insert b1_b2 ok CHANGED FRESH [] 
+14 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+14 insert after3 ok CHANGED CHANGED ['m.latest'] 
+14 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+14 delete during2 ok UNKNOWN FRESH [] overlap
+14 delete before1 ok FRESH FRESH [] 
+14 insert before1 ok FRESH FRESH [] 
+14 update during2 ok CHANGED FRESH [] overlap
+14 update b1_b2 ok CHANGED FRESH [] 
+14 delete after3 ok CHANGED CHANGED ['m.latest'] 
+14 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+14 update after3 ok CHANGED CHANGED ['m.tracked'] 
+15 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+15 delete b1_b2 ok UNKNOWN FRESH [] 
+15 delete before1 ok FRESH FRESH [] 
+15 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+15 update before1 ok FRESH FRESH [] 
+15 update b1_b2 ok CHANGED FRESH [] 
+15 delete after3 ok CHANGED CHANGED ['m.latest'] 
+15 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+15 insert before1 ok FRESH FRESH [] 
+15 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+15 update after3 ok CHANGED CHANGED ['m.tracked'] 
+15 insert after3 ok CHANGED CHANGED ['m.latest'] 
+15 insert b1_b2 ok CHANGED FRESH [] 
+15 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+15 delete during2 ok UNKNOWN FRESH [] b1_b2
+16 insert after3 ok CHANGED CHANGED ['m.latest'] 
+16 delete before1 ok FRESH FRESH [] 
+16 delete b1_b2 ok UNKNOWN FRESH [] 
+16 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+16 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+16 update b1_b2 ok CHANGED FRESH [] 
+16 delete during2 ok UNKNOWN FRESH [] overlap
+16 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+16 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+16 delete after3 ok CHANGED CHANGED ['m.latest'] 
+16 insert b1_b2 ok CHANGED FRESH [] 
+16 update before1 ok FRESH FRESH [] 
+16 insert before1 ok FRESH FRESH [] 
+16 update after3 ok CHANGED CHANGED ['m.tracked'] 
+16 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+17 delete before1 ok FRESH FRESH [] 
+17 insert after3 ok CHANGED CHANGED ['m.latest'] 
+17 insert b1_b2 ok CHANGED FRESH [] 
+17 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+17 insert before1 ok FRESH FRESH [] 
+17 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+17 delete after3 ok CHANGED CHANGED ['m.latest'] 
+17 delete b1_b2 ok UNKNOWN FRESH [] 
+17 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+17 update after3 ok CHANGED CHANGED ['m.tracked'] 
+17 update before1 ok FRESH FRESH [] 
+17 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+17 update during2 ok CHANGED FRESH ['m.tracked'] overlap
+17 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+17 update b1_b2 ok CHANGED FRESH [] 
+18 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+18 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+18 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+18 update before1 ok FRESH FRESH [] 
+18 delete before1 ok FRESH FRESH [] 
+18 delete after3 ok CHANGED CHANGED ['m.latest'] 
+18 update b1_b2 ok CHANGED FRESH [] 
+18 insert after3 ok CHANGED CHANGED ['m.latest'] 
+18 delete b1_b2 ok UNKNOWN FRESH [] 
+18 insert before1 ok FRESH FRESH [] 
+18 update after3 ok CHANGED CHANGED ['m.tracked'] 
+18 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+18 update during2 ok CHANGED FRESH [] overlap
+18 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+18 insert b1_b2 ok CHANGED FRESH [] 
+19 insert before1 ok FRESH FRESH [] 
+19 insert b2_b3 ok CHANGED FRESH ['m.latest'] 
+19 delete b1_b2 ok UNKNOWN FRESH [] 
+19 insert b1_b2 ok CHANGED FRESH [] 
+19 delete before1 ok FRESH FRESH [] 
+19 insert during2 ok CHANGED FRESH ['m.latest'] overlap
+19 update before1 ok FRESH FRESH [] 
+19 delete b2_b3 ok CHANGED CHANGED ['m.latest'] 
+19 update after3 ok CHANGED CHANGED ['m.tracked'] 
+19 delete after3 ok CHANGED CHANGED ['m.latest'] 
+19 delete during2 ok CHANGED CHANGED ['m.latest'] overlap
+19 insert after3 ok CHANGED CHANGED ['m.latest'] 
+19 update during2 ok CHANGED FRESH [] overlap
+19 update b2_b3 ok CHANGED FRESH ['m.tracked'] 
+19 update b1_b2 ok CHANGED FRESH [] 
