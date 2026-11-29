@@ -48,7 +48,7 @@ DEBOUNCE = ("device_config set_sync_disabled_for_tests until_reboot; "
 
 
 F6_D = ("G14", "G15", "G16", "G17", "G18", "G19", "G20")   # F6 group D: Device Farm (or a lab phone)
-F10 = ("G24",)   # F10 (28/11): MediaStore bracket against the B4 race, files phys-g24-<tag>-*, Device Farm or a lab phone
+F10 = ("G24", "G25")   # F10 (28/11): G24 MediaStore bracket vs the B4 race; F12 (29/11): G25 album task; files phys-g2x-<tag>-*
 F6_L = ("L1", "L2", "L3", "L4")                              # F6 group L: a wiped lab phone on USB only (P06_TARGET=lab)
 
 
@@ -134,6 +134,8 @@ def steps(task, serial, out, hm, pilot, night, excluded, allow_reboot, trials=No
                  [stop_fgs, DEBOUNCE % 600000], o("longdoze"))]
     if task == "G24":    # F10: bracket vs StampCheck, 3 write kinds x 5 write positions per round (physical/g24_bracket.py)
         return [("bracket", [PY, P + "/g24_bracket.py", serial, o("bracket"), str(n(20))], [], o("bracket"))]
+    if task == "G25":    # F12: album task, 4 policies x 2 sizes (physical/g25_task.py); STEPS per level
+        return [("task", [PY, P + "/g25_task.py", serial, o("task"), str(n(60))], [], o("task"))]
     if task == "G19":    # B2's Doze, restricted-bucket and revoked-permission gaps (Pixel 8 has them: for another --tag model)
         return sub("B2", ("gap-dozeidle", "gap-bucket", "gap-perm"))
     if task == "G20":    # source probes on Android 13 (emulator Table allcands, API 33: 105 trials): B0 probe, then B3 x 105

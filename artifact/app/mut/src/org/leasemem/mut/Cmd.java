@@ -82,10 +82,21 @@ public class Cmd extends BroadcastReceiver {
                         cr.applyBatch(ContactsContract.AUTHORITY, ops);
                     }
                     res.put("did", "bulk contacts " + n); break; }
-                case "bulk_images": {     // a = count (<=200), b = name prefix
-                    int n = Integer.parseInt(a);
-                    for (int i = 0; i < n; i++) imgInsert(b + "_" + i + ".png");
+                case "bulk_images": {     // a = count (<=200), b = name prefix; extra path = relative path (G25), default Pictures/lm/
+                    int n = Integer.parseInt(a); String path = it.getStringExtra("path");
+                    for (int i = 0; i < n; i++) imgInsert(b + "_" + i + ".png", path == null ? "Pictures/lm/" : path);
                     res.put("did", "bulk images " + n); break; }
+                case "album": {           // G25: a = insert|delete, b = relative path; tag names the new image, idx picks the
+                    long at = it.getLongExtra("at", 0);   // image to delete (by _id order); at = device wall time to wait for
+                    long w; while ((w = at - System.currentTimeMillis()) > 0) Thread.sleep(Math.min(w, 5));
+                    long m0 = System.currentTimeMillis();
+                    if (a.equals("insert")) { String nm = "g25_" + it.getStringExtra("tag") + ".png"; imgInsert(nm, b); res.put("did", "ins " + nm); }
+                    else {
+                        List<String[]> r = q(MediaStore.Images.Media.getContentUri(VOL), new String[]{"_id", "_display_name"}, "relative_path=?", new String[]{b}, "_id");
+                        String[] x = r.get(it.getIntExtra("idx", 0) % r.size());
+                        res.put("did", "del " + x[1] + " n=" + cr.delete(ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(VOL), Long.parseLong(x[0])), null, null));
+                    }
+                    res.put("mut_start", m0); res.put("mut_end", System.currentTimeMillis()); res.put("at", at); break; }
                 case "contact_update_at": res.put("did", contactUpdate(it.getStringExtra("tag"))); break;
                 case "file_touch_same_second": res.put("did", fileSameSecond(it.getStringExtra("tag"))); break;
             }
@@ -141,11 +152,13 @@ public class Cmd extends BroadcastReceiver {
         return n;
     }
 
-    void imgInsert(String name) throws Exception {
+    void imgInsert(String name) throws Exception { imgInsert(name, "Pictures/lm/"); }
+
+    void imgInsert(String name, String path) throws Exception {
         Uri imgs = MediaStore.Images.Media.getContentUri(VOL);
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name); v.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/lm/"); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, path); v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri u = cr.insert(imgs, v);
         try (OutputStream o = cr.openOutputStream(u)) { o.write(png(name.hashCode())); }
         v.clear(); v.put(MediaStore.MediaColumns.IS_PENDING, 0); cr.update(u, v, null, null);

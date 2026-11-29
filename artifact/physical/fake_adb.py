@@ -104,7 +104,7 @@ def mut_reply(s, op, a, b):
     r = {"ok": True, "t_pre": t, "t_post": t + 5, "did": "upd n=1" if op != "ensure" else None}
     if op == "ensure":
         r["made"] = 0; s["settings"].setdefault("lm_mode", "v0"); s["settings"].setdefault("lm_target", "v0")
-    if op == "mutate_at":
+    if op in ("mutate_at", "album"):
         r.update(mut_start=t, mut_end=t + 5)
     return r
 
@@ -385,6 +385,14 @@ def serve(port):
                     r = {"value": q.get("value"), "wall_ms": int(time.time() * 1000), "effect_start_ns": t, "effect_end_ns": t + 50000, "wall_offset_ms": off}
                 elif op == "stock_evidence":
                     r = {"start_ns": t, "watermark": "W1", "values": {"c.dana": "+15551110000"}, "end_ns": t + 1, "certified": False}
+                elif op.startswith("g25_"):      # G25: a quiet album, every policy right
+                    r = {"ok": True, "wall_ms": int(time.time() * 1000)}
+                    if op == "g25_count":
+                        r.update(n=10, volume_images=53, max_gen_modified=5, ns=900000)
+                    if op == "g25_decide":
+                        r.update(policy=q["policy"], verdict="REFRESH" if q["policy"] == "refresh" else "FRESH", reason="clean", start_ns=t,
+                                 end_ns=t + 900000, decision_ns=900000, truth_ns=800000, wall_offset_ms=off, at_wall_ms=q.get("at_wall_ms", 0),
+                                 sent_n=10, truth_n=10, wrong=False, sent_not_in_truth=[], truth_not_sent=[])
                 elif op.startswith("bracket_"):   # G24: a quiet volume, so both certificates are FRESH and nothing is stale
                     vg = {"version": "fv1", "generation": 7, "start_ns": t, "end_ns": t + 50000, "wall_offset_ms": off, "wall_ms": int(time.time() * 1000)}
                     rd = {"rows": [["11", "track_a.png", "5", "1"]], "values": {"m.latest": "track_a.png", "m.tracked": "track_a.png"},

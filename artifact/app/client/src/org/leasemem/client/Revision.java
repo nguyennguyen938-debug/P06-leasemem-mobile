@@ -198,6 +198,80 @@ public final class Revision {
             o.put("truth",brRead(a,0));return o;}
         throw new IllegalArgumentException(op);
     }
+    // ---- G25 (F12, 29/11): a cached-fact task, "send the trip photos to Dana". The fact is the set of images of one
+    // album (relative_path); a decision returns the list to send. Policies, each with its own cache:
+    //   refresh: read the album every time;
+    //   bracket: the G24 rule (version, missing ids, events with generation_modified > G, clean anchor), anchor taken
+    //            as in G24 (V1,G1 before the album query, V2,G2 after); FRESH reuses the cache, else re-anchor;
+    //   bracket_fast: the same, plus a shortcut: version and generation both equal to the anchor's and a clean anchor
+    //            -> FRESH without the event and missing-id queries (G24: every write moved the volume generation);
+    //   stamp: StampCheck as in B4 (album query first, then V,G), same validation without the clean flag.
+    // The effect is not sent: right after the decision the album is read again (truth) and compared with the list.
+    static final Map<String,JSONObject> g25=new HashMap<>();
+    static JSONObject g25Read(LmApp a,String album)throws Exception {
+        long t0=ns();
+        List<String[]> rows=a.q(MediaStore.Images.Media.getContentUri(LmApp.VOL),new String[]{"_id","_display_name","generation_modified"},
+            "relative_path=?",new String[]{album},"_id");
+        long t1=ns();JSONArray ids=new JSONArray(),names=new JSONArray();long mx=-1;
+        for(String[] x:rows){ids.put(Long.parseLong(x[0]));names.put(x[1]);if(x[2]!=null)mx=Math.max(mx,Long.parseLong(x[2]));}
+        return new JSONObject().put("ids",ids).put("names",names).put("n",rows.size()).put("max_gen_modified",mx).put("ns",t1-t0);
+    }
+    static JSONObject g25Anchor(LmApp a,String album,boolean bracket)throws Exception {
+        long t0=ns();JSONObject c;
+        if(bracket){JSONObject v1=brVG(a);JSONObject rd=g25Read(a,album);JSONObject v2=brVG(a);
+            boolean clean=v1.getString("version").equals(v2.getString("version"))&&v1.getLong("generation")==v2.getLong("generation")&&rd.getLong("max_gen_modified")<=v1.getLong("generation");
+            c=new JSONObject().put("read",rd).put("version",v1.getString("version")).put("generation",v1.getLong("generation")).put("g2",v2.getLong("generation")).put("clean",clean);}
+        else{JSONObject rd=g25Read(a,album);JSONObject v=brVG(a);
+            c=new JSONObject().put("read",rd).put("version",v.getString("version")).put("generation",v.getLong("generation")).put("clean",true);}
+        return c.put("anchor_ns",ns()-t0);
+    }
+    static Set<String> g25Set(JSONObject rd)throws Exception {
+        Set<String> s=new TreeSet<>();JSONArray i=rd.getJSONArray("ids"),n=rd.getJSONArray("names");
+        for(int k=0;k<i.length();k++)s.add(i.getLong(k)+":"+n.optString(k));return s;
+    }
+    static JSONObject g25Decide(LmApp a,String policy,String album,long atWall)throws Exception {
+        if(atWall>0){long w;while((w=atWall-System.currentTimeMillis())>2)Thread.sleep(1);while(System.currentTimeMillis()<atWall){}}
+        long off=System.currentTimeMillis()-SystemClock.elapsedRealtime();long t0=ns();
+        JSONObject o=new JSONObject().put("policy",policy).put("start_ns",t0).put("wall_offset_ms",off).put("at_wall_ms",atWall);
+        JSONObject send;String verdict,reason;
+        if(policy.equals("refresh")){send=g25Read(a,album);verdict="REFRESH";reason="always";o.put("refresh_ns",send.getLong("ns"));}
+        else{
+            boolean br=!policy.equals("stamp"),fast=policy.equals("bracket_fast");JSONObject c=g25.get(policy);
+            if(c==null){verdict="MISS";reason="no_cache";}
+            else{
+                long v0=ns();JSONObject vg=brVG(a);o.put("vg_ns",ns()-v0).put("generation_now",vg.getLong("generation"));
+                if(!vg.getString("version").equals(c.getString("version"))){verdict="UNKNOWN";reason="version";}
+                else if(fast&&vg.getLong("generation")==c.getLong("generation")&&c.getBoolean("clean")){verdict="FRESH";reason="gen_equal";}
+                else{
+                    long e0=ns();List<String[]> ev=a.q(MediaStore.Files.getContentUri(LmApp.VOL),new String[]{"_id"},"generation_modified>?",new String[]{String.valueOf(c.getLong("generation"))},null);
+                    long e1=ns();Set<Long> ids=new HashSet<>();JSONArray ci=c.getJSONObject("read").getJSONArray("ids");for(int k=0;k<ci.length();k++)ids.add(ci.getLong(k));
+                    Set<Long> miss=a.missing("media",ids);long m1=ns();
+                    o.put("events_ns",e1-e0).put("missing_ns",m1-e1).put("events",ev.size()).put("missing",miss.size());
+                    if(!miss.isEmpty()){verdict="CHANGED";reason="missing";}
+                    else if(!ev.isEmpty()){verdict="CHANGED";reason="events";}
+                    else if(!c.getBoolean("clean")){verdict="UNKNOWN";reason="racy_anchor";}
+                    else{verdict="FRESH";reason="clean";}
+                }
+            }
+            if(verdict.equals("FRESH"))send=c.getJSONObject("read");
+            else{JSONObject n=g25Anchor(a,album,br);g25.put(policy,n);send=n.getJSONObject("read");o.put("refresh_ns",n.getLong("anchor_ns")).put("anchor_clean",n.getBoolean("clean"));
+                if(c!=null)o.put("cache_was_right",g25Set(c.getJSONObject("read")).equals(g25Set(send)));}   // a refresh that found nothing new: a false alarm
+        }
+        long t1=ns();JSONObject truth=g25Read(a,album);long t2=ns();
+        Set<String> s=g25Set(send),tr=g25Set(truth);Set<String> extra=new TreeSet<>(s),lack=new TreeSet<>(tr);extra.removeAll(tr);lack.removeAll(s);
+        return o.put("verdict",verdict).put("reason",reason).put("decision_ns",t1-t0).put("end_ns",t1).put("truth_ns",t2-t1)
+            .put("sent_n",s.size()).put("truth_n",tr.size()).put("wrong",!s.equals(tr))
+            .put("sent_not_in_truth",new JSONArray(extra)).put("truth_not_sent",new JSONArray(lack)).put("wall_ms",System.currentTimeMillis());
+    }
+    static JSONObject g25Op(LmApp a,JSONObject r)throws Exception {
+        String op=r.getString("op");
+        if(op.equals("g25_reset")){g25.clear();return new JSONObject().put("ok",true).put("wall_ms",System.currentTimeMillis());}
+        if(op.equals("g25_count")){JSONObject o=g25Read(a,r.getString("album"));o.remove("ids");o.remove("names");
+            o.put("volume_images",a.q(MediaStore.Images.Media.getContentUri(LmApp.VOL),new String[]{"_id"},null,null,null).size());
+            return o.put("vg",brVG(a)).put("wall_ms",System.currentTimeMillis());}
+        if(op.equals("g25_decide"))return g25Decide(a,r.getString("policy"),r.getString("album"),r.optLong("at_wall_ms",0));
+        throw new IllegalArgumentException(op);
+    }
     static JSONObject tick(LmApp a)throws Exception {
         JSONObject o=new JSONObject();JSONArray pairs=new JSONArray();
         java.util.List<String[]> rows=a.q(CallLog.Calls.CONTENT_URI,new String[]{"_id"},"number LIKE '+1666%'",null,"_id");
@@ -218,6 +292,7 @@ public final class Revision {
         if(op.equals("stock_evidence"))return stockEvidence(a,r.getString("source"));
         if(op.equals("tick"))return tick(a);
         if(op.startsWith("bracket_"))return bracketOp(a,r);
+        if(op.startsWith("g25_"))return g25Op(a,r);
         if(op.equals("reference"))return referenceTrial(a,r.getString("scenario"));
         if(op.equals("refcall"))return ref(a,r.getString("method"),r.optString("value",null));
         if(op.equals("batch"))return batch(a,r.getString("mode"));

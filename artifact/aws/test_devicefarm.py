@@ -136,7 +136,7 @@ def test_credit():
     assert len(scheduled(n0)) == 1
     led = df.ledger()
     assert led[-3]["kind"] == "scheduled" and led[-3]["credit_cap"] == 45.0 and led[-3]["open_runs"] == [["b11-pilot", 15]], led[-3]
-    assert led[-1]["kind"] == "free" and led[-1]["credit"] and led[-1]["ok"] and led[-1]["beyond_free_max"] == 40.0, led[-1]
+    assert led[-1]["kind"] == "free" and led[-1]["credit"] and led[-1]["ok"] and led[-1]["beyond_free_min"] == 40.0, led[-1]
     assert "CREDIT run, cap 45" in df.RUNLOG.read_text(encoding="utf-8")
     st = state(); st.pop("other_runs"); st["free"] = 988.37; save(st)
 

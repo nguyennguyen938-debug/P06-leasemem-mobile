@@ -573,3 +573,29 @@ skips the free-minute margin for this run only; its timeout must not exceed the 
 `free` entry records `credit: true` and `beyond_free_max` (metered minutes the free-minute drop does not cover).
 `campaign.py` passes `P06_DEADLINE` (start + `--budget-min`) to the step; `g24_bracket.py` starts a round only if it
 should end 60 s before it, so a late run ends with whole rounds and an `exp` = `g24_stop` record.
+
+## F12. G25: a cached-fact task on a photo album (29/11)
+
+Question (review of 28/11, item 4): in a task, does reusing the cached album through the G24 bracket cost less than
+re-reading it without wrong sends, and does the best policy change with the size of the source? Client SHA-256 d80ef7b2
+(adds `g25_reset`, `g25_count`, `g25_decide` to the loopback ops; earlier ops unchanged; 04b2327a kept in
+`build/apk-backup/`), mutator 4719a5a5 (adds the `album` op and a `path` extra to `bulk_images`; 27b7e9bd kept). Driver
+`physical/g25_task.py`, task `campaign.py G25 --tag <model>`, file `phys-g25-<tag>-task-HHMM.jsonl` (`exp` = `g25_level`
+once per size, `g25_step` per step, `g25_stop` if the deadline ends it early).
+
+Task: "send the trip photos to Dana". The fact is the set (`_id`, `_display_name`) of the images in `Pictures/Trip/`; a
+decision returns the list to send; nothing is sent. Right after each decision the client reads the album again (the
+truth at the effect); `wrong` = the list differs from it. Policies, each with its own cache, all on the same steps in a
+seeded order: `refresh` (read the album every time); `bracket` (the G24 rule: version, missing ids, events with
+`generation_modified` > G, clean anchor; else re-anchor with G read before the album query); `bracket_fast` (the same
+plus a shortcut: version and generation equal to the anchor's and a clean anchor give FRESH without the event and
+missing-id queries; G24 saw every write move the volume generation); `stamp` (StampCheck as in B4: album query first,
+then V and G; same validation without the clean flag). Each decision records its total time, `cache_was_right` when a cache policy re-read (a false alarm if true), and the parts (`vg_ns`
+version and generation, `events_ns`, `missing_ns`, `refresh_ns` the album read or re-anchor).
+
+Levels: small (album 10, `Pictures/Other/` 40) then large (album 200, `Pictures/Other/` 9800, grown with `bulk_images`
+as in G15). Before each step (seed 20261129): nothing (25 %), an image added to the album (22 %), an album image
+deleted (18 %), an image added to `Pictures/Other/` (20 %), or "during" (15 %): an album insert or delete timed with
+the mutator's `album` op at device wall time AT while the target policy starts deciding at AT + delta (from -100 to
+80 ms); half of the during steps first add an album image, so every cache is invalid and the target is refreshing.
+60 steps per level. Credit run under the user's approval of 29/11 (CLAUDE.md: 60 device minutes, free minutes first).

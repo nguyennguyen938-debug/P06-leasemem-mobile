@@ -1,0 +1,74 @@
+{
+  "device": "Google Pixel 8a",
+  "fingerprint": "google/akita/akita:17/CP2A.260605.012/15430684:user/release-keys",
+  "sdk": "37",
+  "device_instance": "44151JEKB02756",
+  "target": "aws",
+  "device_arn": "arn:aws:devicefarm:us-west-2::device:A571183F1FF74A798C9C5DA2AEC820D8",
+  "run_arn": "arn:aws:devicefarm:us-west-2:228873781800:run:91c864c0-cbdf-47cc-ac2f-1c4ce9b60ea9/dc835fb0-24a4-424c-8f3a-0a3b1112a944",
+  "user_id": 0,
+  "excluded_sources": [
+    "calllog",
+    "sms"
+  ],
+  "user_no_sms": false,
+  "user_no_outgoing_calls": false,
+  "use_freezer_before": null,
+  "use_freezer": null,
+  "serial": "44151JEKB02756",
+  "rooted": false,
+  "plugged": true,
+  "kind": "setup",
+  "t": 1795958589.1953356,
+  "restrictions": [],
+  "foreign_before": {
+    "contacts": 0,
+    "calendar": 0,
+    "media": 0
+  },
+  "install": [
+    {
+      "pkg": "org.leasemem.client",
+      "apk": "/tmp/devicefarm-workspace/execution-k2yo1gfu/test-package-vtu62sr1/tests/P06/artifact/app/client/build/LeaseMemClient-v4.apk",
+      "result": "Success"
+    },
+    {
+      "pkg": "org.leasemem.mut",
+      "apk": "/tmp/devicefarm-workspace/execution-k2yo1gfu/test-package-vtu62sr1/tests/P06/artifact/app/mut/build/LeaseMemMut.apk",
+      "result": "Success"
+    },
+    {
+      "pkg": "org.leasemem.trig",
+      "apk": "/tmp/devicefarm-workspace/execution-k2yo1gfu/test-package-vtu62sr1/tests/P06/artifact/app/trig/build/LeaseMemTrig.apk",
+      "result": "Success"
+    },
+    {
+      "pkg": "org.leasemem.assist",
+      "apk": "/tmp/devicefarm-workspace/execution-k2yo1gfu/test-package-vtu62sr1/tests/P06/artifact/app/assist/build/LeaseMemAssist.apk",
+      "result": "Success"
+    }
+  ],
+  "apks": {
+    "app/client/build/LeaseMemClient-v4.apk": "d80ef7b263a1cc263f884bd0e7e24142628c40ef04fee0b2c990f2b283f4fda3",
+    "app/mut/build/LeaseMemMut.apk": "4719a5a50c0a2c4f9bd05003f7a7fc6d4cc4427600f6af678dfa626312ab177b",
+    "app/trig/build/LeaseMemTrig.apk": "dd87a55e80f4a0a1c345e96758c3f5d515ae0290b82c7a58c2e7931ab6677a8a",
+    "app/assist/build/LeaseMemAssist.apk": "0dcc8b692b717068185094b1891799fdcee78fb4eb1cf9d2ac002e936be8cfd9"
+  },
+  "fixtures": {
+    "t_pre": 1795958603853,
+    "made": 10,
+    "t_post": 1795958604628,
+    "ok": true
+  },
+  "foreign_after": {
+    "contacts": 0,
+    "calendar": 0,
+    "media": 0
+  },
+  "packages": [
+    "package:org.leasemem.mut",
+    "package:org.leasemem.assist",
+    "package:org.leasemem.trig",
+    "package:org.leasemem.client"
+  ]
+}

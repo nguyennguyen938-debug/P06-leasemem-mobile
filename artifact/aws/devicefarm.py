@@ -149,15 +149,16 @@ def check_free(run_arn, before, r, credit=False):
     have dropped by at least this run's metered minutes (others' runs can only make the drop larger). Otherwise
     minutes may be going to the card: stop every open P06 run. Returns True when the check holds.
     credit (a run the user approved for credit): the free minutes may reach 0; record the drop and the part of the
-    metered minutes it does not cover (at most what went to credit; others' runs in the same window lower it)."""
+    metered minutes it does not cover: at least that much of this run went to credit (exactly that much when no other
+    run drew on the free minutes in the same window; others' runs make this run's credit share larger, up to all of it)."""
     metered = dm(r)["metered"]
     if credit:
         after = free_minutes(); beyond = max(0.0, metered - (before - after))
         ledger_add({"kind": "free", "run_arn": run_arn, "before": before, "after": after, "metered": metered, "ok": after >= 0,
-                    "credit": True, "beyond_free_max": round(beyond, 2)})
-        append_runlog("- %s AWS free minutes %s (CREDIT run): %.2f before, %.2f after, run metered %.2f; at most %.2f min beyond "
+                    "credit": True, "beyond_free_min": round(beyond, 2)})
+        append_runlog("- %s AWS free minutes %s (CREDIT run): %.2f before, %.2f after, run metered %.2f; at least %.2f min of it beyond "
                       "the free minutes (credit)" % (time.strftime("%H:%M"), run_arn, before, after, metered, beyond))
-        print("free minutes %.2f -> %.2f, metered %.2f, at most %.2f beyond free (credit run)" % (before, after, metered, beyond), flush=True)
+        print("free minutes %.2f -> %.2f, metered %.2f, at least %.2f beyond free (credit run)" % (before, after, metered, beyond), flush=True)
         return after >= 0
     for i in range(FREE_POLLS):            # the account figure may lag the run's end
         after = free_minutes(); ok = after > 0 and before - after >= metered - FREE_TOL_MIN
