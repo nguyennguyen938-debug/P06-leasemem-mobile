@@ -86,6 +86,8 @@ C = [
      'as Pixel 8; SMS writes did not persist, so no SMS number'),
     ('Pixel 8a: MediaStore bracket', 'tab:phys-bracket', 'PhysBkt*', [PH + 'phys-g24-*-bracket-*.jsonl'],
      'physical/analyze_phys.py bracket()', ['PhysBktN'], 'records with an error stay out'),
+    ('Pixel 8a: photo-album task', 'tab:phys-task', 'PhysTask*', [PH + 'phys-g25-*-task-*.jsonl'],
+     'physical/analyze_phys.py task()', ['PhysTaskSteps'], 'steps per size; one record per size; steps with an error stay out'),
 ]
 
 

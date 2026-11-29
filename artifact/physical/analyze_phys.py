@@ -14,8 +14,9 @@ macros and Table tab_phys_samsung with the same B1, B4 and freezer rules. Files 
 b13-pixel8aa17-* (Pixel 8a, Android 17) feed only the \\PhysEightA* macros, Tables tab_phys_eighta*, and the Pixel 8a
 columns of tab_phys_pitfalls and tab_phys_samsung. RUNLOG "freezer on" lines of every model feed \\PhysFreezerCfg*
 (setting per unit, not trials). Files named phys-g24-*-bracket-* (MediaStore bracket, PHYS-PROTOCOL.md F10) feed only
-the \\PhysBkt* macros and Table tab_phys_bracket; RUNLOG lines of units seen only there feed nothing else. Captions name
-no experiment codes.
+the \\PhysBkt* macros and Table tab_phys_bracket; files named phys-g25-*-task-* (photo-album task, F12) feed only the
+\\PhysTask* macros and Table tab_phys_task. RUNLOG lines of units seen only in those two tests feed nothing else.
+Captions name no experiment codes.
 Run `python physical/analyze_phys.py --self-check`.
 """
 import json, re, statistics as st, sys, tempfile
@@ -64,6 +65,8 @@ P8A_FILES = {'b0': 'b13-pixel8aa17-b0-probe-*.jsonl', 'cost': 'phys-g14-pixel8aa
              'pitfalls': 'phys-l1-pixel8aa17-pitfalls-*.jsonl', 'deploy': 'b13-pixel8aa17-deploy*.jsonl',
              'stock': 'b13-pixel8aa17-stock-*.jsonl', 'fzcfg': 'b13-pixel8aa17-freezer-config-*.jsonl'}
 BKT = 'phys-g24-*-bracket-*.jsonl'     # MediaStore bracket (Pixel 8a): data-dict key 'bkt', macros \PhysBkt*
+TASK = 'phys-g25-*-task-*.jsonl'       # photo-album task (Pixel 8a): data-dict key 'task', macros \PhysTask*
+TPOL = {'refresh': 'Refresh', 'bracket': 'Bracket', 'bracket_fast': 'Fast bracket', 'stamp': '\\stamp'}   # its policies
 GROUPS = (B13, 'phys-')     # file-name groups of other models (load)
 # Stopped partial run 06804731 (RUNLOG 11:32 and 13:29 on 19/11): 6 rounds whose seeds repeat the full run's; its
 # records still show the unit's freezer state, but no trial counts.
@@ -514,6 +517,60 @@ def bracket(rows):
     return {'trials': T, 'build': build_ids(rows), 'units': len({r.get('device_instance') for r in rows} - {None})}
 
 
+def task(rows):
+    """Photo-album task (G25): per size and policy, from each decision's raw fields: decision time (decision_ns), \\Fresh
+    or a re-read (the policy's answer), wrong (the two difference lists against the album read right after the
+    decision), false alarm (a re-read that found the cache right). Shortcut: a fast-bracket \\Fresh without the event
+    query (no events_ns). Window: a wrong send that differs from that album only by the image of a "during" write that
+    had not ended when the decision began, so the list was right until that write."""
+    L = {}
+    for r in rows:
+        if 'error' in r or r.get('exp') not in ('g25_level', 'g25_step'):
+            continue
+        z = L.setdefault(r['level'], {'size': None, 'kinds': Counter(), 'pol': defaultdict(list)})
+        if r['exp'] == 'g25_level':
+            z['size'] = (r['count']['n'], r['count']['volume_images'])
+            continue
+        z['kinds'][r['kind']] += 1
+        for p, d in r['decisions'].items():
+            diff = {x.split(':', 1)[1] for x in d['sent_not_in_truth'] + d['truth_not_sent']}
+            t0 = d['start_ns'] / 1e6 + d['wall_offset_ms']
+            z['pol'][p].append({'ms': d['decision_ns'] / 1e6, 'fresh': d['verdict'] == 'FRESH', 'wrong': bool(diff),
+                                'alarm': d.get('cache_was_right') is True, 'quiet': r['kind'] == 'none',
+                                'short': d['verdict'] == 'FRESH' and 'events_ns' not in d,
+                                'window': bool(diff) and any(m.get('during') and (m.get('mut_end') or 0) > t0 and diff == {m['did'].split()[1]}
+                                                             for m in r['mutations'])})
+    return {'levels': L, 'build': build_ids(rows), 'units': len({r.get('device_instance') for r in rows} - {None}),
+            'runs': len({r.get('run_arn') for r in rows} - {None})}
+
+
+def tmed(L, lv, p, fresh=None, stat=st.median):
+    """Median (or `stat`) decision time (ms) of one size and policy: every decision, or only \\Fresh ones (True) or
+    re-reads (False)."""
+    x = [d['ms'] for d in L.get(lv, {}).get('pol', {}).get(p, ()) if fresh is None or d['fresh'] == fresh]
+    return stat(x) if x else None
+
+
+def payoff(L, lv, p):
+    """Share of \\Fresh decisions at which a cache policy's total time would equal refresh's, p*f + (1-p)*r = ref, from
+    the means of its \\Fresh decisions (f), its re-reads (r) and refresh (ref): totals add means, not medians. An estimate,
+    not a measured mix. never: its mean \\Fresh decision is no faster than refresh."""
+    f, r, ref = (tmed(L, lv, q, fr, st.mean) for q, fr in ((p, True), (p, False), ('refresh', None)))
+    if None in (f, r, ref):
+        return None
+    return 'never' if f >= ref else '0\\%' if r <= ref else '%.0f\\%%' % (100 * (r - ref) / (r - f))
+
+
+def big(n):
+    return '{:,}'.format(n).replace(',', '{,}')
+
+
+def shortcut(L, lv):
+    """Fast-bracket \\Fresh answers without the event query / steps without writes, of one size."""
+    q = [d for d in L.get(lv, {}).get('pol', {}).get('bracket_fast', ()) if d['quiet']]
+    return kn(sum(d['short'] for d in q), len(q)) if q else None
+
+
 def boundary(rows):
     """B9, scripts/analyze.py e3 rules, independent of excluded_sources. Stale, in every store: the value the client used
     differs from Dana's number read right after the effect (the client's flag, as in the emulator E3 v2 table). Store
@@ -890,12 +947,13 @@ def analyze(D):
     p9u = {r.get('device_instance') for v in N.values() for r in v} - {None}
     p8au = {r.get('device_instance') for v in E.values() for r in v} - {None}
     Bk = [r for r in D.get('bkt', []) if not pilot(r)]
-    bku = {r.get('device_instance') for r in Bk} - {None}
+    Tk = [r for r in D.get('task', []) if not pilot(r)]
+    bku = {r.get('device_instance') for r in Bk + Tk} - {None}      # units of the bracket and task tests
     log = [x for x in D.get('runlog', []) if x['device_instance'] not in s25u | p9u | p8au | bku]   # RUNLOG lines of other models count only there
     s25log = [x for x in D.get('runlog', []) if x['device_instance'] in s25u]
-    bkonly = bku - s25u - p9u - p8au - {r.get('device_instance') for r in D.get('all', [])}   # units of the bracket test only
+    bkonly = bku - s25u - p9u - p8au - {r.get('device_instance') for r in D.get('all', [])}   # units of the bracket or task test only
     FC = {x['device_instance']: (x['before'], x['cached']) for x in D.get('fzcfg', []) if x['device_instance'] not in bkonly}   # every model: setting, not trials
-    D = {k: v if k.endswith('_emu') else log if k == 'runlog' else with_runlog([corrected(r) for r in v], log) for k, v in D.items() if not k.startswith(('s25_', 'p9_', 'p8a_', 'fzcfg', 'bkt'))}
+    D = {k: v if k.endswith('_emu') else log if k == 'runlog' else with_runlog([corrected(r) for r in v], log) for k, v in D.items() if not k.startswith(('s25_', 'p9_', 'p8a_', 'fzcfg', 'bkt', 'task'))}
     M = {k: [r for r in v if not pilot(r)] for k, v in D.items()}
     R = {'deploy': deploy(M['deploy']), 'gaps': gaps(M['gaps']), 'coverage': coverage(M['coverage']), 'race': race(M['stock']),
          'boundary': boundary(M['boundary']), 'pitfalls': pitfalls(M['pitfalls']), 'frozen': frozen(M['frozen']),
@@ -921,7 +979,7 @@ def analyze(D):
                                and (r.get('detail') or {}).get('frozen') == '1'), default=None)}
     R['p8a'] = eighta(E)
     R['p8a']['same'] = same_by_seed(M['stock'], E.get('stock', []))
-    R['bkt'] = bracket(Bk)
+    R['bkt'], R['task'] = bracket(Bk), task(Tk)
     shown = [v for v in FC.values() if v[0] != '?']                      # units that print use_freezer (Android 15)
     hidden = [v for v in FC.values() if v[0] == '?']
     flag = {r.get('device_instance'): r.get('setting_before') for r in E.get('fzcfg', []) if 'device_config_use_freezer' in r}
@@ -987,6 +1045,12 @@ def analyze(D):
     bmid = [t for t in BK if t['pos'] == 'b2_b3' and t['kind'] in ('update', 'insert')]
     bdur = [t for t in BK if t['pos'] == 'during2']
     bwrong = lambda T, k: sum(t[k] == 'FRESH' and t['stale'] for t in T)
+    TK = R['task']['levels']
+    tm = lambda lv, p, fresh=None: f1(tmed(TK, lv, p, fresh))
+    tdec = [d for z in TK.values() for v in z['pol'].values() for d in v]
+    twrong = lambda p: sum(d['wrong'] for z in TK.values() for d in z['pol'].get(p, ())) if tdec else None
+    tsteps = sum(sum(z['kinds'].values()) for z in TK.values())
+    tsize = lambda lv, i: big(TK[lv]['size'][i]) if (TK.get(lv) or {}).get('size') else None
     macros = {
         'PhysDevice': ('device model', tex(device(D['all'], 'device'))),
         'PhysFingerprint': ('build fingerprint', builds(exp)),
@@ -1275,6 +1339,30 @@ def analyze(D):
         'PhysBktDuring': ('bracket trials whose write was aimed at the query', len(bdur) or None),
         'PhysBktDuringOverlap': ('writes aimed at the query that overlapped it / those writes', kn(sum(t['place'] == 'overlap' for t in bdur), len(bdur)) if bdur else None),
         'PhysBktSpurious': ('bracket not FRESH / trials whose cached value was fresh', kn(sum(t['bkt'] != 'FRESH' for t in bfr), len(bfr)) if bfr else None),
+        # photo-album task on a Pixel 8a (phys-g25-*-task-*): refresh, bracket, fast bracket and StampCheck on the same steps
+        'PhysTaskSteps': ('task steps per size', span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if tsteps else None),
+        'PhysTaskAlbumSmall': ('task, small size: album images', tsize('small', 0)),
+        'PhysTaskAlbumLarge': ('task, large size: album images', tsize('large', 0)),
+        'PhysTaskVolumeLarge': ('task, large size: images in the volume', tsize('large', 1)),
+        'PhysTaskSmallRefreshMs': ('task, small: median refresh decision, ms', tm('small', 'refresh')),
+        'PhysTaskSmallBktFreshMs': ('task, small: median bracket FRESH decision, ms', tm('small', 'bracket', True)),
+        'PhysTaskSmallFastFreshMs': ('task, small: median fast-bracket FRESH decision, ms', tm('small', 'bracket_fast', True)),
+        'PhysTaskLargeRefreshMs': ('task, large: median refresh decision, ms', tm('large', 'refresh')),
+        'PhysTaskLargeBktFreshMs': ('task, large: median bracket FRESH decision, ms', tm('large', 'bracket', True)),
+        'PhysTaskLargeFastFreshMs': ('task, large: median fast-bracket FRESH decision, ms', tm('large', 'bracket_fast', True)),
+        'PhysTaskFastBreakEven': ('task, large: FRESH share at which the fast bracket would match refresh (from medians)', payoff(TK, 'large', 'bracket_fast')),
+        'PhysTaskBktBreakEven': ('task, large: FRESH share at which the bracket would match refresh (from medians)', payoff(TK, 'large', 'bracket')),
+        'PhysTaskSmallFastBreakEven': ('task, small: FRESH share at which the fast bracket would match refresh (from medians)', payoff(TK, 'small', 'bracket_fast')),
+        'PhysTaskDecisions': ('task decisions, every policy and size', len(tdec) or None),
+        'PhysTaskWrongSends': ('task wrong sends, every policy and size', sum(d['wrong'] for d in tdec) if tdec else None),
+        'PhysTaskRefreshWrong': ('task wrong sends under refresh', twrong('refresh')),
+        'PhysTaskBktWrong': ('task wrong sends under the bracket', twrong('bracket')),
+        'PhysTaskWindowWrong': ('task wrong sends that differ only by a write not yet finished when the decision began / wrong sends',
+                                kn(sum(d['window'] for d in tdec), sum(d['wrong'] for d in tdec)) if tdec else None),
+        'PhysTaskChangedShare': ('task steps before or during which another app wrote to the volume, percent',
+                                 '%s\\%%' % pct(tsteps - sum(z['kinds']['none'] for z in TK.values()), tsteps) if tsteps else None),
+        'PhysTaskFastHitsSmall': ('task, small: fast-bracket FRESH without the event query / steps without writes', shortcut(TK, 'small')),
+        'PhysTaskFastHitsLarge': ('task, large: fast-bracket FRESH without the event query / steps without writes', shortcut(TK, 'large')),
     }
     return macros, R, P
 
@@ -1396,6 +1484,42 @@ def tables(gen, R):
           ' row is newer than its generation. Stale: the cached value differs from a final query (trials). Verdicts: F \\Fresh, C \\Changed,'
           ' U \\Unknown; wrong: \\Fresh while stale.' % ('%d units' % R['bkt']['units'] if R['bkt']['units'] > 1 else 'one unit') + note,
           'llrrrrr', r'Write & Kind & Stale & Bracket & Wrong & \stamp & Wrong', rows, 'MediaStore bracket trials', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
+
+    TK, rows, note = R['task']['levels'], [], ''
+    cell = lambda D, k: (lambda x: '%.1f (%d)' % (st.median(x), len(x)) if x else 'n/a')([d['ms'] for d in D if d['fresh'] == k])
+    for lv in ('small', 'large'):
+        z = TK.get(lv)
+        if not z or not z['pol']:
+            continue
+        rows.append(r'\mgroup{7}{Album of %s images in a volume of %s}' % (tuple(map(big, z['size'])) if z['size'] else ('?', '?')))
+        for p, name in TPOL.items():
+            ds, cache = z['pol'][p], p != 'refresh'
+            rows.append('%s & %.1f & %s & %s & %d & %s & %s\\\\' % (name, st.median(d['ms'] for d in ds), cell(ds, True) if cache else 'n/a', cell(ds, False),
+                        sum(d['wrong'] for d in ds), sum(d['alarm'] for d in ds) if cache else 'n/a', payoff(TK, lv, p) if cache else 'n/a'))
+    if rows:
+        tdec = [d for z in TK.values() for v in z['pol'].values() for d in v]
+        steps = sum(sum(z['kinds'].values()) for z in TK.values())
+        mref = ' and '.join('%.1f' % tmed(TK, lv, 'refresh', stat=st.mean) for lv in ('small', 'large') if lv in TK)
+        note = (' Break-even: share of \\Fresh decisions at which the policy\\textquoteright s mean decision time would equal that of refresh'
+                ' (%s\\,ms, small and large), estimated from the means of its \\Fresh decisions and re-reads; never: its mean \\Fresh decision'
+                ' was no faster than refresh. Another app wrote before or during %s of the steps. The fast bracket took its shortcut on %s'
+                ' and %s steps without writes (small, large). Wrong lists that differed from that album only by the image of a write not yet'
+                ' finished when the decision began: %s.' % (mref, kn(steps - sum(z['kinds']['none'] for z in TK.values()), steps),
+                                                           shortcut(TK, 'small'), shortcut(TK, 'large'),
+                                                           kn(sum(d['window'] for d in tdec), sum(d['wrong'] for d in tdec))))
+    T = R['task']
+    who = ('%d units' % T['units'] if T['units'] > 1 else 'one unit') + (', %s' % ('one run' if T['runs'] == 1 else '%d runs' % T['runs']) if T['runs'] else '')
+    table(gen, 'tab_phys_task.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(T['build']) if rows else '') + ', Android~17, %s: at each'
+          ' step a task picks the images of one album to send (nothing is sent). Before each of %s steps per size, another app adds an album'
+          ' image, deletes one, adds an image elsewhere in the volume, times an album write to one policy\\textquoteright s decision, or does'
+          ' nothing (seeded). The policies decide on the same steps in random order, each with its own cache. Refresh reads the album. The'
+          ' bracket checks its cache with the rule of Table~\\ref{tab:phys-bracket} (\\Changed if a cached image is gone or a volume row is'
+          ' newer than the anchor\\textquoteright s generation, \\Unknown if \\texttt{getVersion} changed or the anchor was not clean) and'
+          ' re-reads unless \\Fresh; the fast bracket also answers \\Fresh, without those queries, when \\texttt{getVersion} and the volume'
+          ' generation equal those of a clean anchor; \\stamp reads the album before its stamps and checks with the same rule. Medians in ms'
+          ' (decisions): all, \\Fresh, re-reads. Wrong: the list picked differs from the album read right after the decision. Alarm:'
+          ' re-reads that found the cache right.' % (who, span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if rows else '\\PhysTBD{steps}') + note,
+          'lrrrrrr', r'Policy & All & \Fresh & Re-read & Wrong & Alarm & Break-even', rows, 'photo-album task steps', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
     BD, rows, store = R['boundary'], [], ''
     if BD:
@@ -1645,7 +1769,7 @@ def self_check():
         tabs = sorted(p.name for p in gen.glob('tab_phys_*.tex'))
         dropped = {'tab_phys_statelog.tex', 'tab_phys_battery.tex'}
         assert '(\\PhysTBD{coverage trials} trials)' in tab('tab_phys_coverage.tex')
-        assert len(tabs) == 17 and all(('\\PhysTBD{' in tab(t)) == (t not in dropped) for t in tabs), tabs
+        assert len(tabs) == 18 and all(('\\PhysTBD{' in tab(t)) == (t not in dropped) for t in tabs), tabs
         assert '\\PhysEightAfalse' in tex and 'Pitfall & Trials affected' in tab('tab_phys_pitfalls.tex')
         assert all('Device Farm' in tab(t) for t in dropped)
 
@@ -1797,7 +1921,7 @@ def self_check():
         assert '\\mgroup{5}{MediaStore}' in tab('tab_phys_deploy.tex') and tab('tab_phys_deploy.tex').count('Foreground service') == 2
         assert 'Force-stop & 1/1' in tab('tab_phys_gaps.tex') and '1/1 & 0/1 & 0/1 & 1/1 & 0/1 & 0/1' in tab('tab_phys_gaps.tex')
         assert 'not run on this phone' in tab('tab_phys_pitfalls.tex') and 'reused & 1/1 [' in tab('tab_phys_pitfalls.tex')
-        assert not any('\\PhysTBD{' in tab(t) for t in tabs if 'eighta' not in t and 'bracket' not in t), [t for t in tabs if '\\PhysTBD{' in tab(t)]   # no Pixel 8a data here
+        assert not any('\\PhysTBD{' in tab(t) for t in tabs if 'eighta' not in t and 'bracket' not in t and 'task' not in t), [t for t in tabs if '\\PhysTBD{' in tab(t)]   # no Pixel 8a data here
         # \ifPhysReboot: true only with a valid, non-pilot B2 reboot trial
         rb = lambda f, **k: dict(gap('reboot', 8, None, 'A', 'REFRESH'), _file=f, **k)
         write(dict(D, gaps=D['gaps'] + [rb('gaps-reboot-1500.jsonl', error='adb lost'), rb('gaps-pilot-reboot-1500.jsonl')]), gen)
@@ -1993,12 +2117,15 @@ def self_check():
         assert "No-gap exit record: ActivityManager killed the idle cached client during the hold (``too many empty'')" in tab('tab_phys_gaps.tex')
         # b13-* files load only for b13-* patterns
         (gen / 'physical-x').mkdir()
-        for f in ('deploy-a.jsonl', 'b13-t-deploy-a.jsonl', 'phys-g14-t-cost-a.jsonl', 'phys-g24-pixel8aa17-bracket-a.jsonl', 'phys-g24-pixel8aa17-freezer-config-g24-a.jsonl'):
+        for f in ('deploy-a.jsonl', 'b13-t-deploy-a.jsonl', 'phys-g14-t-cost-a.jsonl', 'phys-g24-pixel8aa17-bracket-a.jsonl', 'phys-g24-pixel8aa17-freezer-config-g24-a.jsonl',
+                  'phys-g25-pixel8aa17-task-a.jsonl', 'phys-g25-pixel8aa17-freezer-config-g25-a.jsonl'):
             (gen / 'physical-x' / f).write_text('{"f": "%s"}\n' % f, encoding='utf-8')
         assert [r['f'] for r in load(gen, 'deploy*.jsonl')] == [r['f'] for r in load(gen, '*.jsonl')] == ['deploy-a.jsonl']
         assert [r['f'] for r in load(gen, B13 + '*-deploy*.jsonl')] == ['b13-t-deploy-a.jsonl']
         assert [r['f'] for r in load(gen, 'phys-g14-*.jsonl')] == ['phys-g14-t-cost-a.jsonl']
         assert [r['f'] for r in load(gen, BKT)] == ['phys-g24-pixel8aa17-bracket-a.jsonl'] and not any(load(gen, p_) for p_ in P8A_FILES.values())
+        assert [r['f'] for r in load(gen, TASK)] == ['phys-g25-pixel8aa17-task-a.jsonl']
+        assert not any('g25' in r['f'] for p_ in [*FILES.values(), *P8A_FILES.values(), BKT] for r in load(gen, p_))
 
         # Pixel 8a (F6). Per-use cost: refresh over the source's facts, StampCheck split by whether the round changed it
         cr = lambda src, ns: {'source': src, 'refresh_ns': {'c.dana': 2e6, 'k.set': 4e6}, 'fact_src': {'c.dana': 'contacts', 'k.set': 'calendar'},
@@ -2078,6 +2205,39 @@ def self_check():
                      'PhysBktDuringOverlap': '1/1', 'PhysBktSpurious': '1/2'}, w
         bt = tab('tab_phys_bracket.tex')
         assert 'after the query & update & 1/1 & C\\,1 & 0 & F\\,1 & 1' in bt and '1 overlapped it.' in bt and 'read~1 in 3/3 trials' in bt and 'differed (1/5)' in bt, bt
+        # photo-album task (phys-g25-*): times by answer, wrong sends from the difference lists, shortcut = FRESH without the
+        # event query, window = differs only by a during write not ended when the decision began; nothing else moves, not even
+        # the freezer units (its records say freezer off) or the unit's RUNLOG lines
+        def tdc(ms, verdict='REFRESH', diff=(), alarm=None, ev=True):
+            d = {'decision_ns': ms * 1e6, 'verdict': verdict, 'start_ns': 100e6, 'wall_offset_ms': 0, 'sent_not_in_truth': [], 'truth_not_sent': ['9:' + x for x in diff]}
+            return dict(d, **({'events_ns': 1} if ev else {}), **({} if alarm is None else {'cache_was_right': alarm}))
+        tst = lambda lv, kind, r, b, f, s, mut=(): {'exp': 'g25_step', 'level': lv, 'kind': kind, 'mutations': list(mut), 'device_instance': 'u25', 'use_freezer_before': 'false', 'run_arn': 'arn:run/t25',
+                                                   'fingerprint': 'google/a/a:17/CP2A.1/1:user/release-keys', '_file': 'phys-g25-t-task-1.jsonl',
+                                                   'decisions': {'refresh': r, 'bracket': b, 'bracket_fast': f, 'stamp': s}}
+        tlv = lambda lv, n, v: {'exp': 'g25_level', 'level': lv, 'count': {'n': n, 'volume_images': v}, 'device_instance': 'u25', '_file': 'phys-g25-t-task-1.jsonl'}
+        C_, F_ = 'CHANGED', 'FRESH'
+        TX = [tlv('small', 10, 53), tst('small', 'none', tdc(12), tdc(32, F_), tdc(9, F_, ev=False), tdc(27, F_)),
+              tst('small', 'other_insert', tdc(11), tdc(48, C_, alarm=True), tdc(46, C_, alarm=True), tdc(42, C_, alarm=True)),
+              tlv('large', 201, 10015), tst('large', 'none', tdc(60), tdc(50, F_), tdc(20, F_, ev=False), tdc(55, F_)),
+              tst('large', 'none', tdc(70), tdc(54, F_), tdc(40, F_), tdc(57, F_)),       # generation moved: slow path, still FRESH
+              tst('large', 'album_insert', tdc(66), tdc(140, C_, alarm=False), tdc(138, C_, alarm=False), tdc(130, C_, alarm=False)),
+              tst('large', 'during', tdc(68, diff=['x.png']), tdc(142, C_, alarm=True), tdc(30, F_, diff=['y.png']), tdc(128, C_),
+                  mut=[{'did': 'ins x.png', 'mut_end': 150, 'during': True}]),         # refresh: in the window; fast: not that write
+              dict(tst('large', 'none', tdc(1), tdc(1, F_), tdc(1, F_), tdc(1, F_)), error='x')]
+        m3, _ = write(dict(D, task=TX, fzcfg=[{'device_instance': 'u25', 'before': '?', 'cached': 'null', '_file': 'RUNLOG.md'}],
+                           runlog=D.get('runlog', []) + [{'run_arn': None, 'device_instance': 'u25', 'use_freezer_before': '?', 'use_freezer': '?', '_file': 'RUNLOG.md'}]), gen)
+        assert {k: v for k, (_, v) in m3.items() if not k.startswith('PhysTask')} == {k: v for k, (_, v) in m0.items() if not k.startswith('PhysTask')}
+        w = {k: x for k, (_, x) in m3.items() if k.startswith('PhysTask')}
+        assert w == {'PhysTaskSteps': '2 to 4', 'PhysTaskAlbumSmall': '10', 'PhysTaskAlbumLarge': '201', 'PhysTaskVolumeLarge': '10{,}015',
+                     'PhysTaskSmallRefreshMs': '11.5', 'PhysTaskSmallBktFreshMs': '32.0', 'PhysTaskSmallFastFreshMs': '9.0', 'PhysTaskLargeRefreshMs': '67.0',
+                     'PhysTaskLargeBktFreshMs': '52.0', 'PhysTaskLargeFastFreshMs': '30.0', 'PhysTaskFastBreakEven': '67\\%', 'PhysTaskBktBreakEven': '84\\%',
+                     'PhysTaskSmallFastBreakEven': '93\\%', 'PhysTaskDecisions': 24, 'PhysTaskWrongSends': 2, 'PhysTaskRefreshWrong': 1, 'PhysTaskBktWrong': 0,
+                     'PhysTaskWindowWrong': '1/2', 'PhysTaskChangedShare': '50\\%', 'PhysTaskFastHitsSmall': '1/1', 'PhysTaskFastHitsLarge': '1/2'}, w
+        tt = tab('tab_phys_task.tex')
+        assert 'Bracket & 40.0 & 32.0 (1) & 48.0 (1) & 0 & 1 & never\\\\' in tt and 'Bracket & 97.0 & 52.0 (2) & 141.0 (2) & 0 & 1 & 84\\%\\\\' in tt, tt   # means: 84, medians would give 83
+        assert 'one unit, one run:' in tt and '(11.5 and 66.0\\,ms, small and large)' in tt, tt
+        assert 'volume of 10{,}015}' in tt and 'before or during 3/6 of the steps' in tt and 'write not yet finished when the decision began: 1/2.' in tt and 'picks the images of one album to send (nothing is sent)' in tt and '\t' not in tt, tt
+        assert all(m0[k][1] is None for k in w) and '\\PhysTBD{photo-album task steps}' in (write(D, gen), tab('tab_phys_task.tex'))[1]   # no task data: TBD
     print('analyze_phys self-check ok')
 
 
@@ -2094,7 +2254,7 @@ if __name__ == '__main__':
                  deploy_emu=emu_files('followup-20261116', 'deploy-emulator-*.jsonl'),        # emulator callbacks, same rules
                  **{'s25_' + k: load(res, MODELS['s25'] + p) for k, p in S25_FILES.items()},
                  **{'p9_' + k: load(res, MODELS['p9'] + p) for k, p in P9_FILES.items()},
-                 **{'p8a_' + k: load(res, p) for k, p in P8A_FILES.items()}, fzcfg=freezer_cfg(res / 'RUNLOG.md'), bkt=load(res, BKT))
+                 **{'p8a_' + k: load(res, p) for k, p in P8A_FILES.items()}, fzcfg=freezer_cfg(res / 'RUNLOG.md'), bkt=load(res, BKT), task=load(res, TASK))
         m, P = write(D, ROOT / 'manuscript/generated')
         print(json.dumps({'macros': len(m), 'tbd': sum(v is None for _, v in m.values()), 'runs': len({r.get('run_arn') for r in D['all']} - {None}),
                           'pilot_records': P['records'], 'pilot_deploy': summary(P['deploy'])}))
