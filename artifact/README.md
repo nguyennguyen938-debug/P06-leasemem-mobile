@@ -1,6 +1,6 @@
 # P06: Android cached-fact evidence after lifecycle gaps
 
-This is the named local artifact for the platform measurement paper, authored by Xuan-Bach Le. It contains historical Android 13/15 campaigns, separately identified revision campaigns, source/APK provenance, raw outcomes, retained failures, analysis, and manuscript inputs. No physical handset, production deployment, public hosting, or independent third-party reproduction is claimed.
+This is the named local artifact for the platform measurement paper, authored by Xuan-Bach Le. It contains historical Android 13/15 campaigns, separately identified revision campaigns, source/APK provenance, raw outcomes, retained failures, analysis, and manuscript inputs. Rented-phone campaigns (AWS Device Farm) are described in `../PHYS-PROTOCOL.md` and indexed in `CAMPAIGNS.md`. No production deployment or independent third-party reproduction is claimed.
 
 ## Rebuild results and paper
 
