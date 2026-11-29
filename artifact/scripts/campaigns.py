@@ -81,9 +81,11 @@ C = [
      [PH + 'b13-pixel9a16-deploy*.jsonl', PH + 'b13-pixel9a16-stock-*.jsonl'], 'physical/analyze_phys.py',
      ['PhysNineDeployTrials'], 'as Pixel 8 callbacks'),
     ('Pixel 8a: callbacks, race, cost, scale, Doze, clock', 'tab:phys-eighta, tab:phys-eighta-scale, tab:phone-results', 'PhysEightA*',
-     [PH + 'b13-pixel8aa17-*.jsonl', PH + 'phys-*-pixel8aa17-*.jsonl'], 'physical/analyze_phys.py',
+     [PH + 'b13-pixel8aa17-*.jsonl', PH + 'phys-[gl]1*-pixel8aa17-*.jsonl'], 'physical/analyze_phys.py',
      ['PhysEightADeployTrials', 'PhysEightADozeTrials', 'PhysEightAClockTrials', 'PhysEightACostDecisions'],
      'as Pixel 8; SMS writes did not persist, so no SMS number'),
+    ('Pixel 8a: MediaStore bracket', 'tab:phys-bracket', 'PhysBkt*', [PH + 'phys-g24-*-bracket-*.jsonl'],
+     'physical/analyze_phys.py bracket()', ['PhysBktN'], 'records with an error stay out'),
 ]
 
 

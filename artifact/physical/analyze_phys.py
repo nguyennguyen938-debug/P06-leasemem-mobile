@@ -13,7 +13,9 @@ Files named b13-* (B13, Galaxy S25, campaign.py --tag) never enter the Pixel 8 m
 macros and Table tab_phys_samsung with the same B1, B4 and freezer rules. Files named phys-*-pixel8aa17-* and
 b13-pixel8aa17-* (Pixel 8a, Android 17) feed only the \\PhysEightA* macros, Tables tab_phys_eighta*, and the Pixel 8a
 columns of tab_phys_pitfalls and tab_phys_samsung. RUNLOG "freezer on" lines of every model feed \\PhysFreezerCfg*
-(setting per unit, not trials). Captions name no experiment codes.
+(setting per unit, not trials). Files named phys-g24-*-bracket-* (MediaStore bracket, PHYS-PROTOCOL.md F10) feed only
+the \\PhysBkt* macros and Table tab_phys_bracket; RUNLOG lines of units seen only there feed nothing else. Captions name
+no experiment codes.
 Run `python physical/analyze_phys.py --self-check`.
 """
 import json, re, statistics as st, sys, tempfile
@@ -61,6 +63,7 @@ P8A_FILES = {'b0': 'b13-pixel8aa17-b0-probe-*.jsonl', 'cost': 'phys-g14-pixel8aa
              'host': 'phys-g17-pixel8aa17-host-unbatched-*.jsonl', 'longdoze': 'phys-g18-pixel8aa17-longdoze-*.jsonl',
              'pitfalls': 'phys-l1-pixel8aa17-pitfalls-*.jsonl', 'deploy': 'b13-pixel8aa17-deploy*.jsonl',
              'stock': 'b13-pixel8aa17-stock-*.jsonl', 'fzcfg': 'b13-pixel8aa17-freezer-config-*.jsonl'}
+BKT = 'phys-g24-*-bracket-*.jsonl'     # MediaStore bracket (Pixel 8a): data-dict key 'bkt', macros \PhysBkt*
 GROUPS = (B13, 'phys-')     # file-name groups of other models (load)
 # Stopped partial run 06804731 (RUNLOG 11:32 and 13:29 on 19/11): 6 rounds whose seeds repeat the full run's; its
 # records still show the unit's freezer state, but no trial counts.
@@ -475,6 +478,42 @@ def same_by_seed(a, b):
     return sum(x == y for x, y in m), len(m)
 
 
+POS = {'before1': 'before read 1', 'b1_b2': 'after read 1', 'during2': 'during the query', 'b2_b3': 'after the query',
+       'after3': 'after read 2'}     # where the bracket test's one write falls
+
+
+def bkt_verdict(r, v, g, clean):
+    """PHYS-PROTOCOL.md F10 rule, on the raw fields: version now differs from v: UNKNOWN; a cached row id gone: CHANGED;
+    a volume row with generation_modified above g: CHANGED; anchor not clean: UNKNOWN; else FRESH."""
+    x = r['v']
+    ev = x['bracket']['events'] + x['stamp']['events']      # one volume query, kept above G1 and above G2
+    return ('UNKNOWN' if x['now']['version'] != v else 'CHANGED' if x['bracket']['missing'] else
+            'CHANGED' if any(int(e[1]) > g for e in ev) else 'FRESH' if clean else 'UNKNOWN')
+
+
+def bracket(rows):
+    """MediaStore bracket (G24): read 1 (getVersion V1, volume generation G1), one query of the rows with
+    generation_modified, read 2 (V2, G2). The bracket certifies on (V1, G1), its anchor clean only if V1 == V2, G1 == G2
+    and no queried row is above G1; StampCheck on the same reads uses (V2, G2), the stamp read after the values as in B4.
+    Recomputed from the raw fields, not from `summary` or the client's verdicts. Stale: a cached media fact differs from
+    the final query. A write aimed at the query is placed against the query interval on the device clock."""
+    T = []
+    for r in rows:
+        if r.get('exp') != 'g24_bracket' or 'error' in r:
+            continue
+        b1, b2, b3 = r['b1'], r['b2'], r['b3']
+        top = max((int(x[2]) for x in b2['rows'] if x[2] is not None), default=-1)
+        clean = b1['version'] == b3['version'] and b1['generation'] == b3['generation'] and top <= b1['generation']
+        q0, q1 = (b2[k] / 1e6 + b2['wall_offset_ms'] for k in ('start_ns', 'end_ns'))
+        m = r.get('mutation') or {}
+        T.append({'pos': r['pos'], 'kind': r['kind'], 'stale': b2['values'] != r['v']['truth']['values'],
+                  'bkt': bkt_verdict(r, b1['version'], b1['generation'], clean), 'stamp': bkt_verdict(r, b3['version'], b3['generation'], True),
+                  'rose': b3['generation'] > b1['generation'], 'ahead': top > b3['generation'],
+                  'ver': len({b1['version'], b3['version'], r['v']['now']['version']}) > 1,
+                  'place': None if m.get('mut_start') is None else 'before' if m['mut_end'] < q0 else 'after' if m['mut_start'] > q1 else 'overlap'})
+    return {'trials': T, 'build': build_ids(rows), 'units': len({r.get('device_instance') for r in rows} - {None})}
+
+
 def boundary(rows):
     """B9, scripts/analyze.py e3 rules, independent of excluded_sources. Stale, in every store: the value the client used
     differs from Dana's number read right after the effect (the client's flag, as in the emulator E3 v2 table). Store
@@ -850,10 +889,13 @@ def analyze(D):
     s25u = {r.get('device_instance') for v in S.values() for r in v} - {None}
     p9u = {r.get('device_instance') for v in N.values() for r in v} - {None}
     p8au = {r.get('device_instance') for v in E.values() for r in v} - {None}
-    log = [x for x in D.get('runlog', []) if x['device_instance'] not in s25u | p9u | p8au]   # RUNLOG lines of other models count only there
+    Bk = [r for r in D.get('bkt', []) if not pilot(r)]
+    bku = {r.get('device_instance') for r in Bk} - {None}
+    log = [x for x in D.get('runlog', []) if x['device_instance'] not in s25u | p9u | p8au | bku]   # RUNLOG lines of other models count only there
     s25log = [x for x in D.get('runlog', []) if x['device_instance'] in s25u]
-    FC = {x['device_instance']: (x['before'], x['cached']) for x in D.get('fzcfg', [])}       # every model: setting, not trials
-    D = {k: v if k.endswith('_emu') else log if k == 'runlog' else with_runlog([corrected(r) for r in v], log) for k, v in D.items() if not k.startswith(('s25_', 'p9_', 'p8a_', 'fzcfg'))}
+    bkonly = bku - s25u - p9u - p8au - {r.get('device_instance') for r in D.get('all', [])}   # units of the bracket test only
+    FC = {x['device_instance']: (x['before'], x['cached']) for x in D.get('fzcfg', []) if x['device_instance'] not in bkonly}   # every model: setting, not trials
+    D = {k: v if k.endswith('_emu') else log if k == 'runlog' else with_runlog([corrected(r) for r in v], log) for k, v in D.items() if not k.startswith(('s25_', 'p9_', 'p8a_', 'fzcfg', 'bkt'))}
     M = {k: [r for r in v if not pilot(r)] for k, v in D.items()}
     R = {'deploy': deploy(M['deploy']), 'gaps': gaps(M['gaps']), 'coverage': coverage(M['coverage']), 'race': race(M['stock']),
          'boundary': boundary(M['boundary']), 'pitfalls': pitfalls(M['pitfalls']), 'frozen': frozen(M['frozen']),
@@ -879,6 +921,7 @@ def analyze(D):
                                and (r.get('detail') or {}).get('frozen') == '1'), default=None)}
     R['p8a'] = eighta(E)
     R['p8a']['same'] = same_by_seed(M['stock'], E.get('stock', []))
+    R['bkt'] = bracket(Bk)
     shown = [v for v in FC.values() if v[0] != '?']                      # units that print use_freezer (Android 15)
     hidden = [v for v in FC.values() if v[0] == '?']
     flag = {r.get('device_instance'): r.get('setting_before') for r in E.get('fzcfg', []) if 'device_config_use_freezer' in r}
@@ -939,6 +982,11 @@ def analyze(D):
     sl = lambda L, k: f1(lv8[L][k]) if L in lv8 else None
     dz = lambda ph, p: kn(*DZ8['miss'][ph, p]) if DZ8 and DZ8['miss'][ph, p] else None
     pf8 = lambda k: kn(*PF8[k]) if PF8 and PF8[k][1] else None
+    BK = R['bkt']['trials']
+    bst, bfr = [t for t in BK if t['stale']], [t for t in BK if not t['stale']]
+    bmid = [t for t in BK if t['pos'] == 'b2_b3' and t['kind'] in ('update', 'insert')]
+    bdur = [t for t in BK if t['pos'] == 'during2']
+    bwrong = lambda T, k: sum(t[k] == 'FRESH' and t['stale'] for t in T)
     macros = {
         'PhysDevice': ('device model', tex(device(D['all'], 'device'))),
         'PhysFingerprint': ('build fingerprint', builds(exp)),
@@ -1218,6 +1266,15 @@ def analyze(D):
         'PhysEvidBound': ('phone B1 and B2', evid('B1', 'B2')),
         'PhysEvidWeak': ('phone B4 and B10', evid('B4', 'B10')),
         'PhysEvidHost': ('phone B6', evid('B6')),
+        # MediaStore bracket on a Pixel 8a (phys-g24-*-bracket-*): bracket and StampCheck on the same reads
+        'PhysBktN': ('MediaStore bracket trials', len(BK) or None),
+        'PhysBktWrong': ('bracket: stale FRESH / trials', kn(bwrong(BK, 'bkt'), len(BK)) if BK else None),
+        'PhysBktStale': ('bracket trials whose cached value was stale', len(bst) if BK else None),
+        'PhysBktStampWrong': ('StampCheck on the same reads: stale FRESH / stale trials', kn(bwrong(bst, 'stamp'), len(bst)) if bst else None),
+        'PhysBktMidStampWrong': ('StampCheck, update or insert between the query and read 2: stale FRESH / trials', kn(bwrong(bmid, 'stamp'), len(bmid)) if bmid else None),
+        'PhysBktDuring': ('bracket trials whose write was aimed at the query', len(bdur) or None),
+        'PhysBktDuringOverlap': ('writes aimed at the query that overlapped it / those writes', kn(sum(t['place'] == 'overlap' for t in bdur), len(bdur)) if bdur else None),
+        'PhysBktSpurious': ('bracket not FRESH / trials whose cached value was fresh', kn(sum(t['bkt'] != 'FRESH' for t in bfr), len(bfr)) if bfr else None),
     }
     return macros, R, P
 
@@ -1315,6 +1372,30 @@ def tables(gen, R):
           ' (\\PhysRaceDeletesCaught), and \\stamp returned \\Unknown for every trial of the other sources (\\PhysRaceStamplessUnknown).',
           'lrrrr', r'Source & Update & Insert & Delete & \Unknown', rows, 'B4 race trials',
           extra=[r'%s & \multicolumn{4}{l}{%s}\\' % (SRCNAME[x], NR) for x in sorted(NOT_RUN)])
+
+    BK, rows, note = R['bkt']['trials'], [], ''
+    vc = lambda T, k: ', '.join('%s\\,%d' % (v[0], n) for v, n in sorted(Counter(t[k] for t in T).items(), key=lambda x: 'FCU'.index(x[0][0])))
+    for p in POS:
+        for kind in KINDS:
+            T = [t for t in BK if t['pos'] == p and t['kind'] == kind]
+            if T:
+                rows.append('%s & %s & %s & %s & %d & %s & %d\\\\' % (POS[p] if kind == KINDS[0] else '', kind, kn(sum(t['stale'] for t in T), len(T)),
+                            vc(T, 'bkt'), sum(t['bkt'] == 'FRESH' and t['stale'] for t in T), vc(T, 'stamp'), sum(t['stamp'] == 'FRESH' and t['stale'] for t in T)))
+    if BK:
+        aim, mid = Counter(t['place'] for t in BK if t['pos'] == 'during2'), [t for t in BK if t['pos'] in ('b1_b2', 'during2', 'b2_b3')]
+        hit = ['%d %s' % (n, w) for w, n in (('overlapped it', aim['overlap']), ('ended before it began', aim['before']), ('began after it ended', aim['after'])) if n]
+        note = (' Of the %d writes aimed at the query, %s. The generation of read~2 exceeded that of read~1 in %s trials with a write between'
+                ' the reads, deletes included; no row returned had a \\texttt{generation\\_modified} above read~2 (%s), and \\texttt{getVersion} never'
+                ' differed (%s).' % (sum(aim.values()), ' and '.join([', '.join(hit[:-1]), hit[-1]] if len(hit) > 1 else hit),
+                                     kn(sum(t['rose'] for t in mid), len(mid)), kn(sum(t['ahead'] for t in BK), len(BK)), kn(sum(t['ver'] for t in BK), len(BK))))
+    table(gen, 'tab_phys_bracket.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(R['bkt']['build']) if BK else '') + ', Android~17, %s: MediaStore'
+          ' bracket against \\stamp on the same reads. Read~1 takes \\texttt{getVersion} and the volume generation, one query returns the'
+          ' rows with \\texttt{generation\\_modified}, and read~2 repeats read~1; another app writes once where the row says. The bracket uses'
+          ' read~1 and certifies only if both reads agree and no row returned is newer; \\stamp uses read~2, the stamp read after the values'
+          ' as in Table~\\ref{tab:phys-race}. Either answers \\Unknown if \\texttt{getVersion} changed, \\Changed if a cached row is gone or a'
+          ' row is newer than its generation. Stale: the cached value differs from a final query (trials). Verdicts: F \\Fresh, C \\Changed,'
+          ' U \\Unknown; wrong: \\Fresh while stale.' % ('%d units' % R['bkt']['units'] if R['bkt']['units'] > 1 else 'one unit') + note,
+          'llrrrrr', r'Write & Kind & Stale & Bracket & Wrong & \stamp & Wrong', rows, 'MediaStore bracket trials', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
     BD, rows, store = R['boundary'], [], ''
     if BD:
@@ -1564,7 +1645,7 @@ def self_check():
         tabs = sorted(p.name for p in gen.glob('tab_phys_*.tex'))
         dropped = {'tab_phys_statelog.tex', 'tab_phys_battery.tex'}
         assert '(\\PhysTBD{coverage trials} trials)' in tab('tab_phys_coverage.tex')
-        assert len(tabs) == 16 and all(('\\PhysTBD{' in tab(t)) == (t not in dropped) for t in tabs), tabs
+        assert len(tabs) == 17 and all(('\\PhysTBD{' in tab(t)) == (t not in dropped) for t in tabs), tabs
         assert '\\PhysEightAfalse' in tex and 'Pitfall & Trials affected' in tab('tab_phys_pitfalls.tex')
         assert all('Device Farm' in tab(t) for t in dropped)
 
@@ -1716,7 +1797,7 @@ def self_check():
         assert '\\mgroup{5}{MediaStore}' in tab('tab_phys_deploy.tex') and tab('tab_phys_deploy.tex').count('Foreground service') == 2
         assert 'Force-stop & 1/1' in tab('tab_phys_gaps.tex') and '1/1 & 0/1 & 0/1 & 1/1 & 0/1 & 0/1' in tab('tab_phys_gaps.tex')
         assert 'not run on this phone' in tab('tab_phys_pitfalls.tex') and 'reused & 1/1 [' in tab('tab_phys_pitfalls.tex')
-        assert not any('\\PhysTBD{' in tab(t) for t in tabs if 'eighta' not in t), [t for t in tabs if '\\PhysTBD{' in tab(t)]   # no Pixel 8a data here
+        assert not any('\\PhysTBD{' in tab(t) for t in tabs if 'eighta' not in t and 'bracket' not in t), [t for t in tabs if '\\PhysTBD{' in tab(t)]   # no Pixel 8a data here
         # \ifPhysReboot: true only with a valid, non-pilot B2 reboot trial
         rb = lambda f, **k: dict(gap('reboot', 8, None, 'A', 'REFRESH'), _file=f, **k)
         write(dict(D, gaps=D['gaps'] + [rb('gaps-reboot-1500.jsonl', error='adb lost'), rb('gaps-pilot-reboot-1500.jsonl')]), gen)
@@ -1912,11 +1993,12 @@ def self_check():
         assert "No-gap exit record: ActivityManager killed the idle cached client during the hold (``too many empty'')" in tab('tab_phys_gaps.tex')
         # b13-* files load only for b13-* patterns
         (gen / 'physical-x').mkdir()
-        for f in ('deploy-a.jsonl', 'b13-t-deploy-a.jsonl', 'phys-g14-t-cost-a.jsonl'):
+        for f in ('deploy-a.jsonl', 'b13-t-deploy-a.jsonl', 'phys-g14-t-cost-a.jsonl', 'phys-g24-pixel8aa17-bracket-a.jsonl', 'phys-g24-pixel8aa17-freezer-config-g24-a.jsonl'):
             (gen / 'physical-x' / f).write_text('{"f": "%s"}\n' % f, encoding='utf-8')
         assert [r['f'] for r in load(gen, 'deploy*.jsonl')] == [r['f'] for r in load(gen, '*.jsonl')] == ['deploy-a.jsonl']
         assert [r['f'] for r in load(gen, B13 + '*-deploy*.jsonl')] == ['b13-t-deploy-a.jsonl']
         assert [r['f'] for r in load(gen, 'phys-g14-*.jsonl')] == ['phys-g14-t-cost-a.jsonl']
+        assert [r['f'] for r in load(gen, BKT)] == ['phys-g24-pixel8aa17-bracket-a.jsonl'] and not any(load(gen, p_) for p_ in P8A_FILES.values())
 
         # Pixel 8a (F6). Per-use cost: refresh over the source's facts, StampCheck split by whether the round changed it
         cr = lambda src, ns: {'source': src, 'refresh_ns': {'c.dana': 2e6, 'k.set': 4e6}, 'fact_src': {'c.dana': 'contacts', 'k.set': 'calendar'},
@@ -1973,6 +2055,29 @@ def self_check():
         w = {k: x for k, (_, x) in m.items()}
         assert (w['PhysFreezerCfgUnits'], w['PhysFreezerCfgShown'], w['PhysFreezerCfgOffDisabled'], w['PhysFreezerCfgOnDisabled'], w['PhysFreezerCfgHiddenDisabled'],
                 w['PhysFreezerCfgFlagDisabled'], w['PhysFreezerOffUnits']) == (3, 2, '1/1', '0/1', '1/1', '0/1', None), w
+        # MediaStore bracket (phys-g24-*): the bracket on read 1 and StampCheck on read 2 under one rule; its records and its
+        # unit's RUNLOG freezer lines change no other macro
+        def bkr(pos, kind, g1, g2, top, ev=(), miss=(), stale=False, now='v', w=None):
+            return {'exp': 'g24_bracket', 'pos': pos, 'kind': kind, 'fingerprint': 'google/a/a:17/CP2A.1/1:user/release-keys', 'device_instance': 'u24',
+                    '_file': 'phys-g24-t-bracket-1.jsonl', 'b1': {'version': 'v', 'generation': g1}, 'b3': {'version': 'v', 'generation': g2},
+                    'b2': {'rows': [['1', 'a.png', str(top), '0']], 'values': {'m.latest': 'a'}, 'start_ns': 10e6, 'end_ns': 20e6, 'wall_offset_ms': 0},
+                    'mutation': w or {}, 'v': {'now': {'version': now}, 'truth': {'values': {'m.latest': 'b' if stale else 'a'}},
+                                               'bracket': {'events': [['9', str(e)] for e in ev], 'missing': list(miss)}, 'stamp': {'events': [], 'missing': list(miss)}}}
+        BX = [bkr('b2_b3', 'update', 5, 7, 4, ev=[6, 7], stale=True),     # bracket CHANGED; StampCheck read its stamp after the write: stale FRESH
+              bkr('during2', 'delete', 5, 6, 5, miss=[1], stale=True, w={'mut_start': 15, 'mut_end': 30}),   # cached row gone; write overlaps the query
+              bkr('b1_b2', 'delete', 5, 6, 4),                             # generation moved, cache still fresh: bracket UNKNOWN (spurious)
+              bkr('before1', 'insert', 5, 5, 5), bkr('after3', 'update', 5, 5, 5, ev=[6], stale=True, now='w'),   # clean FRESH; version changed: UNKNOWN
+              dict(bkr('before1', 'update', 5, 5, 5), error='x')]
+        assert [(t['bkt'], t['stamp'], t['place']) for t in bracket(BX)['trials']] == [('CHANGED', 'FRESH', None), ('CHANGED', 'CHANGED', 'overlap'),
+                                                                                      ('UNKNOWN', 'FRESH', None), ('FRESH', 'FRESH', None), ('UNKNOWN', 'UNKNOWN', None)]
+        m2, _ = write(dict(D, bkt=BX, fzcfg=[{'device_instance': 'u24', 'before': '?', 'cached': 'disabled', '_file': 'RUNLOG.md'}],
+                           runlog=D.get('runlog', []) + [{'run_arn': None, 'device_instance': 'u24', 'use_freezer_before': 'false', 'use_freezer': 'true', '_file': 'RUNLOG.md'}]), gen)
+        assert {k: v for k, (_, v) in m2.items() if not k.startswith('PhysBkt')} == {k: v for k, (_, v) in m0.items() if not k.startswith('PhysBkt')}
+        w = {k: x for k, (_, x) in m2.items() if k.startswith('PhysBkt')}
+        assert w == {'PhysBktN': 5, 'PhysBktWrong': '0/5', 'PhysBktStale': 3, 'PhysBktStampWrong': '1/3', 'PhysBktMidStampWrong': '1/1', 'PhysBktDuring': 1,
+                     'PhysBktDuringOverlap': '1/1', 'PhysBktSpurious': '1/2'}, w
+        bt = tab('tab_phys_bracket.tex')
+        assert 'after the query & update & 1/1 & C\\,1 & 0 & F\\,1 & 1' in bt and '1 overlapped it.' in bt and 'read~1 in 3/3 trials' in bt and 'differed (1/5)' in bt, bt
     print('analyze_phys self-check ok')
 
 
@@ -1989,7 +2094,7 @@ if __name__ == '__main__':
                  deploy_emu=emu_files('followup-20261116', 'deploy-emulator-*.jsonl'),        # emulator callbacks, same rules
                  **{'s25_' + k: load(res, MODELS['s25'] + p) for k, p in S25_FILES.items()},
                  **{'p9_' + k: load(res, MODELS['p9'] + p) for k, p in P9_FILES.items()},
-                 **{'p8a_' + k: load(res, p) for k, p in P8A_FILES.items()}, fzcfg=freezer_cfg(res / 'RUNLOG.md'))
+                 **{'p8a_' + k: load(res, p) for k, p in P8A_FILES.items()}, fzcfg=freezer_cfg(res / 'RUNLOG.md'), bkt=load(res, BKT))
         m, P = write(D, ROOT / 'manuscript/generated')
         print(json.dumps({'macros': len(m), 'tbd': sum(v is None for _, v in m.values()), 'runs': len({r.get('run_arn') for r in D['all']} - {None}),
                           'pilot_records': P['records'], 'pilot_deploy': summary(P['deploy'])}))
