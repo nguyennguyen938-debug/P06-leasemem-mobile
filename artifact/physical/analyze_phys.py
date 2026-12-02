@@ -816,7 +816,7 @@ def per_unit(M):
     for u, rs in by_unit(M['continuous']):
         CT = continuous(rs); det = sum(c[k] for c in CT.values() for k in c if k != 'ambiguous')
         if CT:
-            rows.append(('Continuous writes', u, build_ids(rs), str(len(rs)), 'arm trials stale at certification %s' % kn(sum(c['stale_at_certification'] for c in CT.values()), det)))
+            rows.append(('Continuous writes', u, build_ids(rs), str(len(rs)), 'arm trials stale at check completion %s' % kn(sum(c['stale_at_certification'] for c in CT.values()), det)))
     return rows, U
 
 
@@ -1444,7 +1444,7 @@ def tables(gen, R):
           r'Gap & Trials & Surv.\,\% & First cb. & +2\,s\,\% & +14\,s\,\% & Exit & Ev & Evr & \stamp & Ev & Evr & \stamp', rows, 'B2 gap trials', star=True)
 
     K, rows = R['race_kinds'], []
-    for cert, head in ((True, 'Sources whose stamp certified'), (False, 'Sources whose stamp never certified (\\stamp: \\Unknown)')):
+    for cert, head in ((True, 'Sources with an active stamp'), (False, 'Sources with no active stamp (\\stamp: \\Unknown)')):
         src = sorted(x for x, z in K['src'].items() if z['cert'] == cert and x not in NOT_RUN)
         rows += [r'\mgroup{5}{%s}' % head] if src else []
         for x in src:
@@ -1453,10 +1453,10 @@ def tables(gen, R):
             rows.append(f"{SRCNAME.get(x, x)}{note} & " + ' & '.join(kn(*z['k'][k]) if k in z['k'] else 'n/a' for k in KINDS)
                         + f" & {R['race'][x]['unknown']}/{R['race'][x]['n']}\\\\")
     table(gen, 'tab_phys_race.tex', 'Pixel~8: a separate app writes once between the optimistic anchor\\textquoteright s fact read and its watermark assignment.'
-          ' Write columns: trials whose anchor certified the changed value as \\Fresh, out of trials with that write; last column: trials in which'
+          ' Write columns: trials in which \\stamp returned \\Fresh for the changed value, out of trials with that write; last column: trials in which'
           ' strict \\sys returned \\Unknown. The write schedule is seeded and deterministic (writes cycle through update, delete and insert;'
           ' Settings only updates), so each cell is a fixed outcome of source and write kind: the counts are counterexamples, not frequencies.'
-          ' Every update or insert to a source whose stamp certified gave stale \\Fresh (\\PhysRaceStampedStale), every delete there was caught'
+          ' Every update or insert to a source with an active stamp returned stale \\Fresh (\\PhysRaceStampedStale), every delete there was caught'
           ' (\\PhysRaceDeletesCaught), and \\stamp returned \\Unknown for every trial of the other sources (\\PhysRaceStamplessUnknown).',
           'lrrrr', r'Source & Update & Insert & Delete & \Unknown', rows, 'B4 race trials',
           extra=[r'%s & \multicolumn{4}{l}{%s}\\' % (SRCNAME[x], NR) for x in sorted(NOT_RUN)])
@@ -1479,13 +1479,13 @@ def tables(gen, R):
     table(gen, 'tab_phys_bracket.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(R['bkt']['build']) if BK else '') + ', Android~17, %s: MediaStore'
           ' bracket against \\stamp on the same reads. Read~1 takes \\texttt{getVersion} and the volume generation, one query returns the'
           ' rows with \\texttt{generation\\_modified}, and read~2 repeats read~1; another app writes once where the row says. The bracket uses'
-          ' read~1 and certifies only if both reads agree and no row returned is newer; \\stamp uses read~2, the stamp read after the values'
+          ' read~1 and returns \\Fresh only if both reads agree and no row returned is newer; \\stamp uses read~2, the stamp read after the values'
           ' as in Table~\\ref{tab:phys-race}. Either answers \\Unknown if \\texttt{getVersion} changed, \\Changed if a cached row is gone or a'
           ' row is newer than its generation. Stale: the cached value differs from a final query (trials). Verdicts: F \\Fresh, C \\Changed,'
           ' U \\Unknown; wrong: \\Fresh while stale.' % ('%d units' % R['bkt']['units'] if R['bkt']['units'] > 1 else 'one unit') + note,
           'llrrrrr', r'Write & Kind & Stale & Bracket & Wrong & \stamp & Wrong', rows, 'MediaStore bracket trials', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
-    TK, rows, note = R['task']['levels'], [], ''
+    TK, rows = R['task']['levels'], []
     cell = lambda D, k: (lambda x: '%.1f (%d)' % (st.median(x), len(x)) if x else 'n/a')([d['ms'] for d in D if d['fresh'] == k])
     for lv in ('small', 'large'):
         z = TK.get(lv)
@@ -1496,45 +1496,17 @@ def tables(gen, R):
             ds, cache = z['pol'][p], p != 'refresh'
             rows.append('%s & %.1f & %s & %s & %d & %s & %s\\\\' % (name, st.median(d['ms'] for d in ds), cell(ds, True) if cache else 'n/a', cell(ds, False),
                         sum(d['wrong'] for d in ds), sum(d['alarm'] for d in ds) if cache else 'n/a', payoff(TK, lv, p) if cache else 'n/a'))
-    if rows:
-        tdec = [d for z in TK.values() for v in z['pol'].values() for d in v]
-        steps = sum(sum(z['kinds'].values()) for z in TK.values())
-        mref = ' and '.join('%.1f' % tmed(TK, lv, 'refresh', stat=st.mean) for lv in ('small', 'large') if lv in TK)
-        note = (' Break-even: share of \\Fresh decisions at which the policy\\textquoteright s mean decision time would equal that of refresh'
-                ' (%s\\,ms, small and large), estimated from the means of its \\Fresh decisions and re-reads; never: its mean \\Fresh decision'
-                ' was no faster than refresh. Another app wrote before or during %s of the steps. The fast bracket took its shortcut on %s'
-                ' and %s steps without writes (small, large). Wrong lists that differed from that album only by the image of a write not yet'
-                ' finished when the decision began: %s.' % (mref, kn(steps - sum(z['kinds']['none'] for z in TK.values()), steps),
-                                                           shortcut(TK, 'small'), shortcut(TK, 'large'),
-                                                           kn(sum(d['window'] for d in tdec), sum(d['wrong'] for d in tdec))))
+    sizes = ' and '.join('%s/%s' % tuple(map(big, TK[lv]['size'])) for lv in ('small', 'large') if lv in TK and TK[lv].get('size'))
     T = R['task']
     who = ('%d units' % T['units'] if T['units'] > 1 else 'one unit') + (', %s' % ('one run' if T['runs'] == 1 else '%d runs' % T['runs']) if T['runs'] else '')
-    table(gen, 'tab_phys_task.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(T['build']) if rows else '') + ', Android~17, %s: at each'
-          ' step a task picks the images of one album to send (nothing is sent). Before each of %s steps per size, another app adds an album'
-          ' image, deletes one, adds an image elsewhere in the volume, times an album write to one policy\\textquoteright s decision, or does'
-          ' nothing (seeded). The policies decide on the same steps in random order, each with its own cache. Refresh reads the album. The'
-          ' bracket checks its cache with the rule of Table~\\ref{tab:phys-bracket} (\\Changed if a cached image is gone or a volume row is'
-          ' newer than the anchor\\textquoteright s generation, \\Unknown if \\texttt{getVersion} changed or the anchor was not clean) and'
-          ' re-reads unless \\Fresh; the fast bracket also answers \\Fresh, without those queries, when \\texttt{getVersion} and the volume'
-          ' generation equal those of a clean anchor; \\stamp reads the album before its stamps and checks with the same rule. Medians in ms'
-          ' (decisions): all, \\Fresh, re-reads. Wrong: the list picked differs from the album read right after the decision. Alarm:'
-          ' re-reads that found the cache right.' % (who, span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if rows else '\\PhysTBD{steps}') + note,
+    table(gen, 'tab_phys_task.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(T['build']) if rows else '') + ', Android~17, %s: photo-album task'
+          ' (%s%s steps per size; medians in ms with decision counts; Wrong and Alarm counts; mean-cost Break-even \\Fresh share).'
+          ' Protocol and wrong-list timing are in the text.'
+          % (who, sizes + ' album/volume images; ' if sizes else '', span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if rows else '\\PhysTBD{steps}'),
           'lrrrrrr', r'Policy & All & \Fresh & Re-read & Wrong & Alarm & Break-even', rows, 'photo-album task steps', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
-    BD, rows, store = R['boundary'], [], ''
+    BD, rows = R['boundary'], []
     if BD:
-        store = ' The effect is %s.' % ' or '.join(sorted({'contacts': "a Data row of a separate raw contact, not Dana's",
-                                                         'calllog': 'a call-log row'}[s] for s in BD['stores']))
-        store += (" Overlaps: the change overlaps the check or the check-to-effect interval. Later read (mismatches/trials): the value used differs from"
-                  " Dana's number read right after the effect, as in Table~\\ref{tab:boundary}; for an overlapping change, a mismatch does not show"
-                  " that the effect was stale when it happened.")
-        if BD['wall']:
-            store += (" At effect time: the number in the effect row against Dana's number at the effect's wall-clock time,"
-                      " as stale/fresh/undetermined; undetermined: a change spans or ends at that time, so Dana's number at that instant is unknown.")
-        if BD['band']:
-            store += (' Rates depend on where the changes were injected: %d trial%s drew the change in a band around the check (planned'
-                      ' offsets from $%.1f$ to $%.1f$\\,ms), the others over the whole planning window.'
-                      % (len(BD['band']), 's' * (len(BD['band']) != 1), min(BD['band']), max(BD['band'])))
         wall_at = lambda m, w: '/'.join(str(BD['wall_at'][m, w, c]) for c in ('stale', 'fresh', 'undetermined')) if any(BD['wall_at'][m, w, c] for c in ('stale', 'fresh', 'undetermined')) else 'n/a'
         for lab, m, w in [('observation check; change before action', 'obs', 'before_action'), ('boundary check; change before check', 'bnd', 'before_check'),
                           ('boundary check; change overlaps', 'bnd', 'overlaps'), ('boundary check; change after effect', 'bnd', 'after_effect'),
@@ -1542,8 +1514,9 @@ def tables(gen, R):
             rows.append(f"{lab} & {kn(*BD['k'](m, w))} & {wall_at(m, w)}\\\\")
         rows += [f"change starts within 10\\,ms of check & {kn(*BD['bins']['near'])} & n/a\\\\", f"change starts 10 to 60\\,ms after check & {kn(*BD['bins']['late'])} & n/a\\\\"]
         rows += [f"excluded: {w} & {c} & \\\\" for w, c in sorted(BD['excluded'].items())]
-    table(gen, 'tab_phys_boundary.tex', 'Pixel~8: effects judged two ways, by where the change landed relative to the boundary check and the effect; median check-to-effect interval \\PhysCteMs\\,ms.' + store,
-          'lrr', "Placement of the change & Later read & At effect time", rows, 'B9 boundary trials')
+    table(gen, 'tab_phys_boundary.tex', 'Pixel~8' + (' (%d valid trials, ' % BD['n'] if BD else ' (')
+          + 'median check-to-effect \\PhysCteMs\\,ms): later-read mismatches (mismatches/trials) versus effect-time outcomes (stale/fresh/undetermined) by change placement; timing definitions and schedule in text.',
+          'lrr', 'Placement of the change & \\begin{tabular}[b]{@{}r@{}}Later-read\\\\mismatches\\end{tabular} & \\begin{tabular}[b]{@{}r@{}}At effect time\\\\(stale/fresh/undet.)\\end{tabular}', rows, 'B9 boundary trials', font=r'\scriptsize\setlength{\tabcolsep}{3pt}')
 
     PF, rows = R['pitfalls'], []
     if PF:
@@ -1580,8 +1553,8 @@ def tables(gen, R):
           'lrrrrrrrr', r'Writes & Trials & Refresh & \stamp & Relay & Refresh $-$ \stamp [CI] & Reads & On device & adb', rows, 'B6 host trials', star=True)
     CT = R['continuous']
     rows = [f"{a} & {c['fresh']} & {c['stale_at_certification']} & {c['stale_at_action_only']} & {c['ambiguous']}\\\\" for a, c in sorted(CT.items())]
-    table(gen, 'tab_phys_continuous.tex', 'Pixel~8: continuous writes to Dana\\textquoteright s number while each arm certifies and then acts. Each arm trial is judged by the true number, from the writer\\textquoteright s timestamps, at two instants: certification (end of the arm\\textquoteright s read batch) and action (start of its effect). Stale at cert.: the value used differs from the number at certification; for refresh, a write committed between its read and the end of the batch. Stale at action: right at certification, wrong at the action. Ambiguous: an instant falls inside a write\\textquoteright s commit window (from the write call to its completion), where the true number is undefined.',
-          'lrrrr', 'Arm & Fresh & Stale at cert. & Stale at action & Ambiguous', rows, 'B7 continuous trials')
+    table(gen, 'tab_phys_continuous.tex', 'Pixel~8: continuous writes to Dana\\textquoteright s number while each arm checks and then acts. Each arm trial is judged by the true number, from the writer\\textquoteright s timestamps, at two instants: check completion (end of the arm\\textquoteright s read batch) and action (start of its effect). Stale at check: the value used differs from the number at check completion; for refresh, a write committed between its read and the end of the batch. Stale at action: right at check completion, wrong at the action. Ambiguous: an instant falls inside a write\\textquoteright s commit window (from the write call to its completion), where the true number is undefined.',
+          'lrrrr', 'Arm & Fresh & Stale at check & Stale at action & Ambiguous', rows, 'B7 continuous trials')
 
     rows = ['%s & \\path{%s} & \\path{%s} & %s & %s\\\\' % r for r in R['units']]
     table(gen, 'tab_phys_units.tex', 'Pixel~8 trials per unit (\\texttt{device\\_instance}) and build, each test with the rules of its own table'
@@ -1993,9 +1966,9 @@ def self_check():
         assert w['PhysBoundaryTrials'] == 8 and w['PhysCteMs'] == '30.0' and w['PhysBndBeforeCheckStale'] == '0/1', (w['PhysBoundaryTrials'], w['PhysCteMs'])
         assert w['PhysBndOverlapStale'] == '1/2' and w['PhysBndOverlapN'] == 2 and w['PhysBndObsStale'] == '1/1' and '\\PhysBoundarytrue' in tab('physical_macros.tex'), w['PhysBndOverlapStale']
         bt = tab('tab_phys_boundary.tex')
-        assert 'separate raw contact' in bt and 'Later read (mismatches/trials)' in bt and 'after effect & 1/3' in bt and 'no change (control) & 0/1' in bt, bt
+        assert '8 valid trials' in bt and 'later-read mismatches (mismatches/trials) versus effect-time outcomes' in bt and 'after effect & 1/3' in bt and 'no change (control) & 0/1' in bt, bt
         assert 'change overlaps & 1/2 & 1/0/1' in bt and 'change after effect & 1/3 & 0/2/1' in bt and 'before check & 0/1 & 0/1/0' in bt, bt
-        assert '1 trial drew the change in a band around the check (planned offsets from $-5.0$ to $-5.0$' in bt, bt
+        assert w['PhysBndBandTrials'] == 1 and w['PhysBndBandMin'] == '$-5.0$' and w['PhysBndBandMax'] == '$-5.0$', w
         assert "VERSION moved in a control & 1" in bt and 'no effect row & 1' in bt and 'change not made & 1' in bt and 'effect row is not the value used & 1' in bt
         m, _ = write(dict(empty, boundary=[r for r in recs if r['mode'] == 'bnd' and not r['change']][1:]), gen)   # every trial excluded
         assert m['PhysBoundaryTrials'][1] is None and '\\PhysBoundaryfalse' in tab('physical_macros.tex')
@@ -2235,8 +2208,8 @@ def self_check():
                      'PhysTaskWindowWrong': '1/2', 'PhysTaskChangedShare': '50\\%', 'PhysTaskFastHitsSmall': '1/1', 'PhysTaskFastHitsLarge': '1/2'}, w
         tt = tab('tab_phys_task.tex')
         assert 'Bracket & 40.0 & 32.0 (1) & 48.0 (1) & 0 & 1 & never\\\\' in tt and 'Bracket & 97.0 & 52.0 (2) & 141.0 (2) & 0 & 1 & 84\\%\\\\' in tt, tt   # means: 84, medians would give 83
-        assert 'one unit, one run:' in tt and '(11.5 and 66.0\\,ms, small and large)' in tt, tt
-        assert 'volume of 10{,}015}' in tt and 'before or during 3/6 of the steps' in tt and 'write not yet finished when the decision began: 1/2.' in tt and 'picks the images of one album to send (nothing is sent)' in tt and '\t' not in tt, tt
+        assert 'one unit, one run: photo-album task' in tt and '10/53 and 201/10{,}015 album/volume images; 2 to 4 steps per size' in tt, tt
+        assert 'volume of 10{,}015}' in tt and 'Protocol and wrong-list timing are in the text.' in tt and '\t' not in tt, tt
         assert all(m0[k][1] is None for k in w) and '\\PhysTBD{photo-album task steps}' in (write(D, gen), tab('tab_phys_task.tex'))[1]   # no task data: TBD
     print('analyze_phys self-check ok')
 

@@ -1,7 +1,7 @@
 \section{Guarantees and Limits}
 \label{sec:theory}
 \begin{proposition}[Conditional snapshot freshness]\label{thm:sound}
-If every relevant commit and supported reset changes the source's evidence without repeating it, and the query and its support, delta and membership reads share one snapshot or lie between equal evidence reads, then \Fresh certifies the stored value at the attempt's certified instant, not at receipt or a later effect.
+If every relevant commit and supported reset changes the source's evidence without repeating it, and the query and its support, delta and membership reads either share one atomic snapshot or lie between equal evidence reads under the adapter's stated consistency and evidence-publication model (\S\ref{sec:design}), then \Fresh certifies the stored value at the attempt's certified instant, not at receipt or a later effect.
 \end{proposition}
 
 \begin{observation}[Notification silence]\label{thm:indist}

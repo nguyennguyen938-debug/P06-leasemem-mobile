@@ -430,8 +430,8 @@ def e3():
         mac("BinEarlyK", sum(int(b["stale"]) for b in e_)); mac("BinEarlyN", sum(int(b["n"]) for b in e_))
         mac("BinLateK", sum(int(b["stale"]) for b in l_)); mac("BinLateN", sum(int(b["n"]) for b in l_))
     table("tab_boundary.tex", "tab:boundary",
-          "Validation vs.\\ commitment: later-read mismatches (the number used in the call-log effect differs from Dana's number read right after it) by where the change landed relative to the boundary check and effect.",
-          "@{}lr@{}", "Placement of the change & Mismatches", lines, size="\\footnotesize")
+          "Validation vs.\\ commitment: later-read mismatches (number used differs from Dana's number read after the call-log effect; for overlapping writes, not necessarily stale at the effect) by change placement.",
+          "@{}lr@{}", "Placement of the change & " + stk("Later-read", "mismatches"), lines, size="\\footnotesize")
     mac("EThreeTrials", S_.get("e3_trials", NA)); mac("CteMs", f(S_.get("e3_check_to_effect_ms"), 1)); mac("CteMsInt", f(S_.get("e3_check_to_effect_ms"), 0)); mac("CteMax", f(S_.get("e3_cte_max"), 0))
 
 
@@ -510,7 +510,7 @@ def summary_table():
             lines.append("%s & %d & %s \\\\" % (cname, ntr, " & ".join(cells)))
     SH = {"ev": ("Event-", "only"), "evr": ("Restart-", "aware"), "trig": ("+OS", "trigger"), "lm": ("\\textsc{Stamp-}", "\\textsc{Check}"), "gl": ("Global",)}
     hdr = "Gap class & Trials & " + " & ".join("\\multicolumn{2}{c}{\\begin{tabular}[b]{@{}c@{}}%s\\end{tabular}}" % "\\\\".join(SH[p]) for p in pols) + " \\\\ & & " + " & ".join("E & L" for _ in pols)
-    table("tab_summary.tex", "tab:summary", "Missed changes (\\% of changed fact uses) by gap group, early (E, +2\\,s) and late (L, +14\\,s) decision. For a background client the three groups are the deferred, held-until-thaw and lost classes of \\S\\ref{sec:meas-gaps}. Per-gap rows, Android~15 and trial-level counts are in Tables~\\ref{tab:policy} and~\\ref{tab:trial}.",
+    table("tab_summary.tex", "tab:summary", "Missed changes (\\% of changed fact uses) by gap group, early (E, +2\\,s) and late (L, +14\\,s) decision. For a background client the three groups are the deferred, freezer (held until thaw if surviving) and lost classes of \\S\\ref{sec:meas-gaps}. Per-gap rows, Android~15 and trial-level counts are in Tables~\\ref{tab:policy} and~\\ref{tab:trial}.",
           "lr" + "w{c}{1.7em}" * (2 * len(pols)), hdr, lines, star=True, size="\\footnotesize")
 
 
@@ -691,7 +691,7 @@ def e13():
         mac("Host%sFaster" % T, r["evcheck_faster"]); mac("Host%sN" % T, r["n"]); mac("Host%sReread" % T, f(r["reread_mean"], 1))
         mac("Host%sMiss" % T, r["evcheck_miss"]); mac("Host%sChanged" % T, r["changed_facts"])
     mac("HostQueryMs", f(S_.get("e13_content_query_ms_med"), 0)); mac("HostShellMs", f(S_.get("e13_shell_cmd_ms_med"), 0))
-    table("tab_host.tex", "tab:host", "A host agent reading the phone over adb (Android~13): time per decision (s; median, bootstrap 95\\% CI) to re-read all 16 base facts (global refresh, which for base facts is also input memoization) and to check watermarks and re-read what they do not certify (\\stamp). Missed: changed facts not re-read.",
+    table("tab_host.tex", "tab:host", "A host agent reading the phone over adb (Android~13): time per decision (s; median, bootstrap 95\\% CI) to re-read all 16 base facts (global refresh, which for base facts is also input memoization) and to check watermarks and re-read what they do not mark \\Fresh (\\stamp). Missed: changed facts not re-read.",
           "@{}lrrrrrr@{}", "Decisions & $n$ & Global (s) & \\stamp (s) & \\stamp faster & Re-reads & Missed", lines, size="\\footnotesize")
 
 
