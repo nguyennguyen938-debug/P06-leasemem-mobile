@@ -1,7 +1,133 @@
-\begin{figure}[t]
+\begin{figure}[b]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig1-evidence-map.pdf}
-\caption{The evidence map separates notification delivery, candidate stamps and snapshot certification. No branch certifies a later action automatically.}
-\Description{Four linked boxes show a remembered fact, evidence surviving a lifecycle gap, the conditions for snapshot certification, and the choice between certification, UNKNOWN, refresh and memoization.}
+\begin{tikzpicture}[x=1cm, y=1cm, >=Stealth,
+  lbl/.style={font=\footnotesize, text=mInk, inner sep=1pt},
+  hdr/.style={font=\footnotesize\bfseries, inner sep=1pt},
+  qtitle/.style={font=\footnotesize\bfseries, text=mNavy, inner sep=1pt},
+  qsub/.style={font=\footnotesize, text=mInk, align=center, inner sep=1pt},
+  iconbox/.style={inner sep=0pt}
+]
+  % Stage 1: Remember
+  \path[fill=mHead!45, rounded corners=3pt] (0.42, 0.00) rectangle (8.36, -1.32);
+  \draw[mNavy, line width=1.6pt, line cap=round] (0.42, -0.07) to (0.42, -1.25);
+
+  \node[hdr, text=mNavy, anchor=west] at (0.56, -0.20) {Remember};
+
+  \node[iconbox] at (1.06, -0.66) {\icon[1.35em]{robot}};
+  \node[lbl] at (1.06, -1.08) {Agent};
+
+  \draw[->, mNavy, line width=0.8pt] (1.50, -0.68) to (2.60, -0.68);
+  \node[lbl, text=mSlate, font=\footnotesize\itshape] at (2.05, -0.49) {saves};
+
+  \path[fill=white, draw=mNavy!30, line width=0.45pt, rounded corners=2.5pt]
+    (2.70, -0.32) rectangle (8.24, -1.22);
+  \node[iconbox] at (3.82, -0.64) {\icon[1.08em]{person}\hspace{1pt}\icon[1.08em]{phone}};
+  \node[lbl] at (3.82, -1.03) {Dana's number};
+  \node[lbl, text=mSlate, font=\footnotesize\bfseries] at (5.00, -0.77) {$+$};
+  \node[iconbox] at (5.80, -0.64) {\icon[1.08em]{magnifier}};
+  \node[lbl] at (5.80, -1.03) {query};
+  \node[lbl, text=mSlate, font=\footnotesize\bfseries] at (6.58, -0.77) {$+$};
+  \node[iconbox] at (7.44, -0.64) {\icon[1.08em]{key}};
+  \node[lbl] at (7.44, -1.03) {stamp};
+
+  % Stage 2: Away
+  \path[fill=mHiO!48, rounded corners=3pt] (0.42, -1.46) rectangle (8.36, -3.14);
+  \draw[mOchre, line width=1.6pt, densely dashed, line cap=round] (0.42, -1.53) to (0.42, -3.07);
+
+  \node[hdr, text=mOchre!80!black, anchor=west] at (0.56, -1.66) {Away};
+
+  \path[fill=white!75, draw=mSlate!55, densely dashed, line width=0.45pt, rounded corners=2pt]
+    (0.64, -1.92) rectangle (2.48, -2.56);
+  \node[iconbox, opacity=0.42] at (1.24, -2.24) {\icon[1.25em]{robot}};
+  \node[iconbox] at (1.88, -2.24) {\icon[1.05em]{skull}};
+  \node[lbl] at (1.56, -2.86) {Stop, freeze, kill};
+
+  \path[fill=mHiB!75, draw=mBrick!45, line width=0.45pt, rounded corners=2.5pt]
+    (5.84, -1.90) rectangle (8.24, -3.00);
+  \node[iconbox] at (6.52, -2.26) {\icon[1.08em]{gear}};
+  \node[lbl] at (6.52, -2.77) {Other app};
+  \draw[->, mBrick, line width=0.75pt] (6.84, -2.26) to (7.44, -2.26);
+  \node[lbl, text=mBrick, font=\footnotesize\itshape] at (7.14, -2.04) {edits};
+  \node[iconbox] at (7.80, -2.26) {\icon[1.12em]{person}};
+  \node[lbl, text=mBrick!85!black, font=\footnotesize\bfseries] at (7.80, -2.77) {Dana};
+
+  \draw[->, dashed, mBrick, line width=0.85pt] (5.76, -2.14) to (2.56, -2.14);
+  \node[lbl, inner sep=1pt] at (4.16, -1.85) {\icon[1.02em]{envelope}\hspace{2pt}Notice};
+  \node[iconbox] at (3.16, -2.50) {\icon[0.95em]{hourglass}};
+  \node[lbl] at (3.16, -2.86) {late};
+  \node[iconbox] at (4.16, -2.50) {\icon[0.95em]{lock}};
+  \node[lbl] at (4.16, -2.86) {held};
+  \node[iconbox] at (5.16, -2.50) {\icon[0.95em]{cross}};
+  \node[lbl] at (5.16, -2.86) {lost};
+
+  % Stage 3: Return
+  \path[fill=mGroup!70, rounded corners=3pt] (0.42, -3.28) rectangle (8.36, -5.32);
+  \draw[mTeal, line width=1.6pt, line cap=round] (0.42, -3.35) to (0.42, -5.25);
+
+  \node[hdr, text=mTeal!85!black, anchor=west] at (0.56, -3.50)
+    {\icon[1.0em]{robot}\hspace{3pt}Return\hspace{0.45em}{\normalfont\itshape\color{mSlate}three separate questions}};
+
+  % Question 1
+  \path[fill=white, draw=mSlate!40, line width=0.45pt, rounded corners=2.5pt]
+    (0.54, -3.76) rectangle (3.02, -5.20);
+  \node[qtitle] at (1.78, -3.96) {Any change?};
+  \node[iconbox] at (1.30, -4.40) {\icon[1.05em]{envelope}};
+  \draw[->, mSlate, line width=0.75pt] (1.56, -4.40) to (2.00, -4.40);
+  \draw[mBrick, line width=1.15pt, line cap=round] (1.71, -4.53) to (1.85, -4.27);
+  \node[iconbox] at (2.26, -4.40) {\icon[1.0em]{check}};
+  \node[qsub, text=mBrick!85!black] at (1.78, -4.90) {Notice $\neq$ proof};
+
+  % Question 2
+  \path[fill=white, draw=mSlate!40, line width=0.45pt, rounded corners=2.5pt]
+    (3.16, -3.76) rectangle (5.64, -5.20);
+  \node[qtitle] at (4.40, -3.96) {One snapshot?};
+  \node[iconbox] at (3.89, -4.40) {\icon[1.05em]{phone}};
+  \node[iconbox] at (4.40, -4.40) {\icon[0.90em]{link}};
+  \node[iconbox] at (4.91, -4.40) {\icon[1.05em]{key}};
+  \node[qsub] at (4.40, -4.90) {Read order\\[-1pt]matters};
+
+  % Question 3
+  \path[fill=white, draw=mSlate!40, line width=0.45pt, rounded corners=2.5pt]
+    (5.78, -3.76) rectangle (8.26, -5.20);
+  \node[qtitle] at (7.02, -3.96) {True at action?};
+  \node[iconbox] at (6.26, -4.40) {\icon[0.98em]{check}};
+  \draw[->, mSlate, line width=0.7pt] (6.48, -4.40) to (6.78, -4.40);
+  \node[iconbox] at (7.02, -4.40) {\icon[0.98em]{hourglass}};
+  \draw[->, mSlate, line width=0.7pt] (7.26, -4.40) to (7.56, -4.40);
+  \node[iconbox] at (7.78, -4.40) {\icon[0.98em]{bolt}};
+  \node[qsub] at (7.02, -4.90) {Check-to-effect\\[-1pt]gap};
+
+  % Left timeline spine
+  \draw[mNavy!75, line width=0.9pt] (0.16, -0.20) to (0.16, -1.46);
+  \draw[mOchre, line width=0.9pt, densely dashed] (0.16, -1.46) to (0.16, -3.28);
+  \draw[->, mTeal!85, line width=0.9pt] (0.16, -3.28) to (0.16, -5.26);
+  \fill[mNavy] (0.16, -0.20) circle (2.3pt);
+  \filldraw[fill=white, draw=mOchre, line width=1pt] (0.16, -1.66) circle (2.3pt);
+  \fill[mTeal] (0.16, -3.50) circle (2.3pt);
+
+  % Outcome branch
+  \draw[mSlate, line width=0.85pt] (4.40, -5.32) to (4.40, -5.54);
+  \draw[->, mTeal, line width=0.85pt] (4.40, -5.54) -| (2.04, -5.84);
+  \draw[->, mOchre!85!black, line width=0.85pt] (4.40, -5.54) -| (6.36, -5.84);
+  \node[hdr, text=mTeal!85!black, fill=white, inner sep=2pt] at (3.22, -5.54) {Contract};
+  \node[hdr, text=mOchre!80!black, fill=white, inner sep=2pt] at (5.38, -5.54) {Otherwise};
+
+  % Outcome pills
+  \path[fill=mHiT, draw=mTeal, line width=0.7pt, rounded corners=3pt]
+    (0.42, -5.84) rectangle (3.66, -6.46);
+  \node[hdr, text=mTeal!80!black] at (2.04, -6.15)
+    {\icon[1.05em]{check}\hspace{3pt}Certify snapshot};
+
+  \path[fill=mHiO, draw=mOchre, line width=0.7pt, rounded corners=3pt]
+    (3.90, -5.84) rectangle (8.36, -6.46);
+  \node[hdr, text=mInk] (unk) at (5.06, -6.15)
+    {\icon[1.05em]{warning}\hspace{2pt}\Unknown};
+  \node[hdr, text=mNavy] (ref) at (7.46, -6.15)
+    {\icon[1.05em]{repeat}\hspace{2pt}Refresh};
+  \draw[->, mOchre!85!black, line width=0.85pt]
+    ($(unk.east)+(0.12,0)$) to ($(ref.west)+(-0.12,0)$);
+\end{tikzpicture}
+\caption{Cached-fact timeline across a lifecycle gap and return. Certifying a snapshot does not close the check-to-effect gap. Icons: Twemoji (CC-BY 4.0).}
+\Description{Three-stage vertical timeline. Remember: a mobile agent saves Dana's phone number with its query and stamp. Away: the agent process may stop, freeze or be killed while another app edits Dana's contact, leaving the change notice late, held or lost. Return: the agent faces three separate questions, namely whether anything changed (a notice is not proof), whether value and stamp match one snapshot (read order matters), and whether the fact stays true at action time (a check-to-effect gap remains). Under a contract the client certifies the snapshot; otherwise it returns UNKNOWN and refreshes.}
 \label{fig:overview}
 \end{figure}

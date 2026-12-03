@@ -31,6 +31,7 @@ Tables~\ref{tab:phys-deploy} to \ref{tab:phys-units} come from rented Pixel~8 un
 \input{generated/tab_phys_units}
 \input{generated/tab_phys_eighta}
 
+\clearpage
 \section{Additional Results}
 \label{app:extra}
 
@@ -46,16 +47,16 @@ Tables~\ref{tab:phys-deploy} to \ref{tab:phys-units} come from rented Pixel~8 un
 \input{generated/tab_cost}
 \begin{table}[t]
 \centering
-\caption{Remembered facts and injected mutations. agg.\ = aggregate. Derived facts: Dana+stand-up, newest photo+Dana, newest SMS+Omar.}
+\caption{Remembered facts and injected mutations. agg.\ = aggregate (SMS: newest from X and \#unread); del.\ = delete; SMS tracks one message body. Derived facts: Dana+stand-up, newest photo+Dana, newest SMS+Omar.}
 \label{tab:facts}
 \mtab\scriptsize
 \setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{p{1.25cm}p{3.75cm}p{2.85cm}}
+\begin{tabular}{lll}
 \toprule
 \mhead Source & Facts & Mutations (another app) \\
 \midrule
 Contacts & Dana's no., Omar's no., \textsc{lm} set (agg.) & edit no., delete, insert \\
-SMS & newest from X (agg.), \#unread (agg.), tracked body & insert, edit body, delete newest \\
+SMS & newest from X/\#unread (agg.), body & insert, edit body, del.\ newest \\
 Call log & newest caller (agg.), \#missed (agg.) & insert, change type, delete \\
 MediaStore & newest photo (agg.), tracked names & insert, rename, delete \\
 Calendar & stand-up time, \textsc{lm} events (agg.) & move, delete, insert \\

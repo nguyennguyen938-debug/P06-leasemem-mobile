@@ -760,11 +760,16 @@ def per_unit(M):
     its own rules (gaps after the rerun replacement of the whole campaign). Returns table rows (test, unit, build,
     trials, result) and per-unit values: deferred first-callback median, whether event-only missed every lost-coverage
     change, check-to-effect median."""
+    USRC = {'contacts': 'Ct.', 'media': 'MS', 'calllog': 'CL'}
+    UMODE = {'bg_unfrozen': 'bg', 'bg_freezer': 'fz.', 'fg': 'FGS', 'assistant': 'asst.'}
+    UGAP = {'none': 'no gap', 'freeze': 'fz.', 'dozeidle': 'Doze', 'bucket': 'bkt.', 'unregister': 'unreg.',
+            'kill': 'kill', 'forcestop': 'f-stop', 'perm': 'rev.', 'reboot': 'reb.'}
+    UWR = {'none': 'no', 'one': 'one', 'continuous': 'cont.'}
     rows, U = [], {'fcl': {}, 'lost': {}, 'cte': {}, 'gap_builds': set(), 'fcl_builds': set()}
     for u, rs in by_unit(M['deploy']):
         B = deploy(rs)
-        res = '; '.join('%s: %s' % (SOURCES[s], ', '.join('%s %s' % (SHORT[m], dur(st.median(z['delays_ms'])) if z['delays_ms'] else 'held' if z['valid'] else 'n/a')
-                                                         for (s2, m), z in B.items() if s2 == s)) for s in dict.fromkeys(s for s, _ in B))
+        res = '; '.join('%s: %s' % (USRC[s], ', '.join('%s %s' % (UMODE[m], dur(st.median(z['delays_ms'])) if z['delays_ms'] else 'held' if z['valid'] else 'n/a')
+                                                       for (s2, m), z in B.items() if s2 == s)) for s in dict.fromkeys(s for s, _ in B))
         rows.append(('Callbacks', u, build_ids(rs), kn(sum(z['valid'] for z in B.values()), sum(z['attempted'] for z in B.values())), res))
     for u, rs in by_unit(current(M['gaps'], defaultdict(Counter))):
         G = gaps(rs); U['gap_builds'] |= {build_id(r['fingerprint']) for r in rs if r.get('fingerprint')}
@@ -778,23 +783,23 @@ def per_unit(M):
         k = [G[g]['miss']['late', 'ev'] for g in LOST if g in G and G[g]['miss']['late', 'ev']]
         if k:
             a, b = sum(x for x, _ in k), sum(y for _, y in k); U['lost'][u] = a == b
-            parts.append('Ev missed %s (lost)' % kn(a, b))
+            parts.append('Ev %s (lost)' % kn(a, b))
         rows.append(('Gaps', u, build_ids(rs), kn(sum(z['n'] for z in G.values()), sum(z['att'] for z in G.values())),
-                     '%s: %s' % (', '.join(GSHORT.get(g, g) for g in G), '; '.join(parts) or 'n/a')))
+                     '%s: %s' % (', '.join(UGAP.get(g, g) for g in G), '; '.join(parts) or 'n/a')))
     for u, rs in by_unit(M['stock']):
         Z = race(rs); n = sum(z['n'] for z in Z.values())
         rows.append(('Anchoring race', u, build_ids(rs), str(n), 'stale \\Fresh after %s updates or inserts to stamped sources' % kn(*race_kinds(rs)['stamped'])))
     for u, rs in by_unit(M['host']):
         H = matched_host(rs)
         rows.append(('Host helper', u, build_ids(rs), str(sum(z['n'] for z in H.values())),
-                     'refresh $-$ \\stamp %s\\,ms (%s writes)' % (', '.join('%.1f' % z['gain'][0] for z in H.values()), ', '.join(WRITES.get(c, c) for c in H))))
+                     'refresh $-$ \\stamp %s\\,ms (%s writes)' % (', '.join('%.1f' % z['gain'][0] for z in H.values()), ', '.join(UWR.get(c, c) for c in H))))
     for u, rs in by_unit(M['boundary']):
         BD = boundary(rs)
         if BD:
             U['cte'][u] = st.median(BD['cte']) if BD['cte'] else None
-            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'check-to-effect %s\\,ms; overlap later-read mismatch %s%s' % (
+            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'CTE %s\\,ms; overlap mismatch %s%s' % (
                 '%.1f' % U['cte'][u] if BD['cte'] else 'n/a', kn(*BD['k']('bnd', 'overlaps')),
-                ' (band schedule only)' if all('band' in r['_file'] for r in rs) else '')))
+                ' (band only)' if all('band' in r['_file'] for r in rs) else '')))
     # the other tests, so that every unit behind a reported trial has a row
     for u, rs in by_unit(M['coverage']):
         n = coverage(rs).get('n')
@@ -1516,7 +1521,7 @@ def tables(gen, R):
         rows += [f"excluded: {w} & {c} & \\\\" for w, c in sorted(BD['excluded'].items())]
     table(gen, 'tab_phys_boundary.tex', 'Pixel~8' + (' (%d valid trials, ' % BD['n'] if BD else ' (')
           + 'median check-to-effect \\PhysCteMs\\,ms): later-read mismatches (mismatches/trials) versus effect-time outcomes (stale/fresh/undetermined) by change placement; timing definitions and schedule in text.',
-          'lrr', 'Placement of the change & \\begin{tabular}[b]{@{}r@{}}Later-read\\\\mismatches\\end{tabular} & \\begin{tabular}[b]{@{}r@{}}At effect time\\\\(stale/fresh/undet.)\\end{tabular}', rows, 'B9 boundary trials', font=r'\scriptsize\setlength{\tabcolsep}{3pt}')
+          'lrr', 'Placement of the change & Mismatches & At effect time', rows, 'B9 boundary trials', font=r'\scriptsize\setlength{\tabcolsep}{3pt}')
 
     PF, rows = R['pitfalls'], []
     if PF:
@@ -1558,11 +1563,14 @@ def tables(gen, R):
 
     rows = ['%s & \\path{%s} & \\path{%s} & %s & %s\\\\' % r for r in R['units']]
     table(gen, 'tab_phys_units.tex', 'Pixel~8 trials per unit (\\texttt{device\\_instance}) and build, each test with the rules of its own table'
-          ' (Tables~\\ref{tab:phys-deploy}, \\ref{tab:phys-gaps}, \\ref{tab:phys-race}, \\ref{tab:phys-host} and \\ref{tab:phys-boundary}). Gaps: first-callback'
-          ' median over the no-gap, Doze and bucket gaps (deferred) and over the freezer gap; event-only misses at +14\\,s over the gaps that end'
-          ' observer coverage (lost). Host helper: paired mean per write case. n/a: no valid trial. Every unit behind a reported trial has a row (%s units).'
+          ' (Tables~\\ref{tab:phys-deploy}, \\ref{tab:phys-gaps}, \\ref{tab:phys-race}, \\ref{tab:phys-host} and \\ref{tab:phys-boundary}). Callbacks:'
+          ' Ct.\\ Contacts, MS MediaStore, fz.\\ frozen, asst.\\ bound assistant. Gaps (fz.\\ freezer, bkt.\\ bucket, unreg.\\ unregister, f-stop force-stop,'
+          ' rev.\\ revoke): first-callback median over the no-gap, Doze and bucket gaps (deferred) and over the freezer gap; Ev $k/n$ (lost): event-only'
+          ' misses at +14\\,s over the gaps that end observer coverage. Host helper: paired mean per write case (no, one, cont.\\ continuous). Action'
+          ' boundary: CTE check-to-effect median; overlap mismatch: overlap later-read mismatch; band only: band schedule only. n/a: no valid trial.'
+          ' Every unit behind a reported trial has a row (%s units).'
           % len({r[1] for r in R['units']}),
-          'lllr>{\\raggedright\\arraybackslash}p{7.5cm}', 'Test & Unit & Build & Trials & Per-unit result', rows, 'per-unit trials', star=True, font='\\footnotesize')
+          'lllrl', 'Test & Unit & Build & Trials & Per-unit result', rows, 'per-unit trials', star=True, font=r'\footnotesize\setlength{\tabcolsep}{3pt}')
 
     S, P9, A8, rows = R['s25'], R['p9'], R['p8a'], []
     if S['trials'] or P9['trials']:
@@ -1637,7 +1645,7 @@ def tables(gen, R):
           ' through a provider, or after an app\\textquoteright s own \\texttt{notifyChange} on the same URI. Long window and screen off: Android\\textquoteright s'
           ' freezer (\\texttt{isFrozen}, cgroup v2) against Samsung\\textquoteright s cgroup v1 freezer group \\texttt{/frozen}; whether that group holds'
           ' callbacks was not tested.',
-          'l>{\\raggedright\\arraybackslash}p{9.5cm}', 'Test & Result', rows, 'S25 tests', star=True)
+          'll', 'Test & Result', rows, 'S25 tests', star=True)
 
     # Pixel 8a, Android 17: the tests that had emulator results only (the pitfalls column is in tab_phys_pitfalls)
     A8, rows = R['p8a'], []
@@ -1679,7 +1687,7 @@ def tables(gen, R):
     table(gen, 'tab_phys_eighta.tex', 'Pixel~8a' + ident + ', Android~17, on a second Device Farm account: tests that had emulator results only, with the'
           ' rules of the emulator tables named in each block, each on the units and sample sizes given. BatteryStats gives estimates, and the phone stayed'
           ' plugged in. Host times are dominated by adb on Device Farm, so only the ratio compares with the emulator.',
-          'l>{\\raggedright\\arraybackslash}p{12.6cm}', 'Test & Result', rows, 'Pixel 8a tests', star=True)
+          'll', 'Test & Result', rows, 'Pixel 8a tests', star=True)
 
     SC8, rows = A8['scale'], []
     g = lambda x, fmt='%.1f': fmt % x if x is not None else 'n/a'

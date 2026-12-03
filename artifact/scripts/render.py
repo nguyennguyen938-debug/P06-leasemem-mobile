@@ -133,7 +133,7 @@ def coverage():
     lines.append("\\multicolumn{2}{@{}l}{\\stamp Contacts adapter (VERSION map)} & %s & %s & %s & %s \\\\" % tuple(va.get(k, NA) for k in ("insert", "update", "delete", "none")))
     lines.append("\\multicolumn{2}{@{}l}{SMS, calendar events, Settings: none found} & \\multicolumn{4}{c}{$\\Rightarrow$ \\Unknown} \\\\")
     table("tab_coverage.tex", "tab:coverage",
-          "Durable change evidence on Android~13: trials in which a candidate moved after one mutation of each kind by another app; ``None'' = source untouched. $\\downarrow$: moved downward in some trials. All probed candidates and the Android~15 replication are in Table~\\ref{tab:allcands}.",
+          "Durable change evidence on Android~13: trials in which a candidate moved after one mutation of each kind by another app; ``None'' = source untouched. $\\downarrow$: moved downward in some trials. All probed candidates and the Android~15 replication are in Appendix~\\ref{app:extra}.",
           "@{}llrrrr@{}", "Source & Candidate & Insert & Update & Delete & None", lines, size="\\scriptsize", sep="2.4pt")
     # all candidates, API 33 vs API 35
     lines = []
@@ -159,8 +159,8 @@ def latency():
                                                 (f(S_.get("%s_prov_bg_p5_ms" % tag) / 1000.0, 1) + "\\,s") if mode == "bg" and S_.get("%s_prov_bg_p5_ms" % tag) else NA,
                                                 (f(files, 0) + "\\,ms") if files is not None else NA))
     table("tab_latency.tex", "tab:latency",
-          "Delay from a mutation to the first \\texttt{ContentObserver} callback in a live client; FileObserver = inotify. $^{*}$Mixed freezer state.",
-          "@{}lrrr@{}", "Client & " + stk("Provider", "median") + " & " + stk("Provider", "5th pct.") + " & " + stk("FileObserver", "median"), lines, size="\\footnotesize", sep="3pt")
+          "Delay from a mutation to the first \\texttt{ContentObserver} callback in a live client (Prov.\\ = provider, med.\\ = median, 5th = 5th percentile, FileObs.\\ = FileObserver/inotify). $^{*}$Mixed freezer state.",
+          "@{}lrrr@{}", "Client & Prov.\\ med. & Prov.\\ 5th & FileObs.\\ med.", lines, size="\\footnotesize", sep="3pt")
     for tag in ("e1", "e1api35"):
         T = "A" if tag == "e1" else "B"
         if S_.get("%s_prov_bg_med_ms" % tag):
@@ -366,10 +366,10 @@ def cost():
         if s_ in ("contacts", "calllog", "media", "files"):
             mac("CostVal" + s_.capitalize(), f(r["validate_ms"], 1))
     if S_.get("e8_call_s_med") is not None:
-        lines.append("\\midrule\n\\multicolumn{5}{@{}l}{LLM re-derivation of one fact:} \\\\\n\\multicolumn{5}{@{}l}{\\quad median %s\\,s (Qwen2.5-7B, local GPU)} \\\\" % f(S_["e8_call_s_med"], 2))
+        lines.append("\\midrule\n\\multicolumn{5}{@{}l}{LLM re-derivation (1 fact): median %s\\,s (Qwen2.5-7B, local GPU)} \\\\" % f(S_["e8_call_s_med"], 2))
     table("tab_cost.tex", "tab:cost",
-          "Per-use cost: provider refresh of one fact and \\stamp validation of one source (medians over late decisions of the gap campaign, ms); GUI re-observation of one fact through the stock app (warm/cold, s).",
-          "@{}lrrrr@{}", "Source & " + stk("Refresh", "(ms)") + " & " + stk("Validate", "(ms)") + " & " + stk("GUI warm", "(s)") + " & " + stk("GUI cold", "(s)"), lines, size="\\footnotesize", sep="3pt")
+          "Per-use cost: provider refresh of one fact and \\stamp validation of one source (Refresh, Validate: medians over late decisions of the gap campaign, ms); GUI re-observation of one fact through the stock app (GUI warm, GUI cold: s).",
+          "@{}lrrrr@{}", "Source & Refresh & Validate & GUI warm & GUI cold", lines, size="\\footnotesize", sep="3pt")
     mac("GuiS", f(S_.get("e4_gui_s_med"), 1)); mac("GuiSLo", f(S_.get("e4_gui_s_lo"), 1)); mac("GuiSHi", f(S_.get("e4_gui_s_hi"), 1))
     mac("EFourN", S_.get("e4_n", NA)); mac("EFourOk", S_.get("e4_ok", NA))
 
@@ -431,7 +431,7 @@ def e3():
         mac("BinLateK", sum(int(b["stale"]) for b in l_)); mac("BinLateN", sum(int(b["n"]) for b in l_))
     table("tab_boundary.tex", "tab:boundary",
           "Validation vs.\\ commitment: later-read mismatches (number used differs from Dana's number read after the call-log effect; for overlapping writes, not necessarily stale at the effect) by change placement.",
-          "@{}lr@{}", "Placement of the change & " + stk("Later-read", "mismatches"), lines, size="\\footnotesize")
+          "@{}lr@{}", "Placement of the change & Mismatches", lines, size="\\footnotesize")
     mac("EThreeTrials", S_.get("e3_trials", NA)); mac("CteMs", f(S_.get("e3_check_to_effect_ms"), 1)); mac("CteMsInt", f(S_.get("e3_check_to_effect_ms"), 0)); mac("CteMax", f(S_.get("e3_cte_max"), 0))
 
 
@@ -508,10 +508,10 @@ def summary_table():
                     cells.append((bad if p in ("ev", "evr", "trig") else str)(pct(k / n) if n else NA))
             ntr = sum(int(r["n_trials"]) for r in R if r["policy"] == "lm" and r["phase"] == "late")
             lines.append("%s & %d & %s \\\\" % (cname, ntr, " & ".join(cells)))
-    SH = {"ev": ("Event-", "only"), "evr": ("Restart-", "aware"), "trig": ("+OS", "trigger"), "lm": ("\\textsc{Stamp-}", "\\textsc{Check}"), "gl": ("Global",)}
+    SH = {"ev": ("Event-only",), "evr": ("Restart-aware",), "trig": ("+OS trigger",), "lm": ("\\stamp",), "gl": ("Global",)}
     hdr = "Gap class & Trials & " + " & ".join("\\multicolumn{2}{c}{\\begin{tabular}[b]{@{}c@{}}%s\\end{tabular}}" % "\\\\".join(SH[p]) for p in pols) + " \\\\ & & " + " & ".join("E & L" for _ in pols)
-    table("tab_summary.tex", "tab:summary", "Missed changes (\\% of changed fact uses) by gap group, early (E, +2\\,s) and late (L, +14\\,s) decision. For a background client the three groups are the deferred, freezer (held until thaw if surviving) and lost classes of \\S\\ref{sec:meas-gaps}. Per-gap rows, Android~15 and trial-level counts are in Tables~\\ref{tab:policy} and~\\ref{tab:trial}.",
-          "lr" + "w{c}{1.7em}" * (2 * len(pols)), hdr, lines, star=True, size="\\footnotesize")
+    table("tab_summary.tex", "tab:summary", "Missed changes (\\% of changed fact uses) by gap group, early (E, +2\\,s) and late (L, +14\\,s) decision. For a background client the three groups are the deferred, freezer (held until thaw if surviving) and lost classes of \\S\\ref{sec:meas-gaps}. Per-gap rows, Android~15 and trial-level counts are in Appendix~\\ref{app:extra}.",
+          "lr" + "w{c}{2.9em}" * (2 * len(pols)), hdr, lines, star=True, size="\\footnotesize")
 
 
 def e9():
@@ -547,8 +547,8 @@ def e9():
             v = S_.get("e9_%s_%s" % (plat, k)); mac("Nine%s%s" % (nm2, T), f(abs(v) if "first" in k else v, 2 if "first" in k else 1) if v is not None else NA)
     metrics = ["Trials", "Stayed frozen", "Killed", "Changes", "Hold $\\geq$ (min)", "Lost sources", "Unseen last", "Callbacks", "Restart-aware miss"]
     lines = ["%s & %s \\\\" % (m_, " & ".join(c[i] for c in cols)) for i, m_ in enumerate(metrics)]
-    table("tab_frozen.tex", "tab:frozen", "Long frozen holds: the client is frozen and stays in the background while another app changes a random source every 3\\,s for at least the stated time after the first change; decisions at +2, +14 and +120\\,s after the gap. Killed: the frozen process was killed during the hold. Lost sources and unseen last changes are counted over the trials that stayed frozen: mutated sources with no callback by +120\\,s, and sources whose last change had no later callback. Last row: changed uses missed by restart-aware event-only at +2/+14/+120\\,s.",
-          "@{}l" + "r" * len(cols) + "@{}", " & ".join(["Metric"] + names), lines, size="\\footnotesize")
+    table("tab_frozen.tex", "tab:frozen", "Long frozen holds by Android release; protocol and row definitions in \\S\\ref{sec:meas-frozen}.",
+          "@{}l" + "r" * len(cols) + "@{}", " & ".join(["Metric"] + names), lines, size="\\footnotesize", where="b")
 
 
 def e10():
