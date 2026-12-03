@@ -5,10 +5,10 @@ If every relevant commit and supported reset changes the source's evidence witho
 \end{proposition}
 
 \begin{observation}[Notification silence]\label{thm:indist}
-Before a committed write's notification is delivered, a reader using only prior state, delivered notifications and lifecycle records cannot tell the write from no write; it must read evidence or decline to certify.
+Before a committed write's notification is delivered, a reader using only prior state, delivered notifications and lifecycle records cannot tell the write from no write, so it must read evidence or decline to certify.
 \end{observation}
 Appendix~\ref{app:proofs} gives both arguments.
 
 \begin{proposition}[Cost accounting]\label{prop:cost}
-A validated bracket pays for both evidence reads, every inner read, failed attempts and fallback refreshes; a host adds transport and helper residency.
+A validated bracket pays for both evidence reads, every inner read, failed attempts and fallback refreshes, while a host adds transport and helper residency.
 \end{proposition}

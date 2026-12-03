@@ -88,7 +88,7 @@ def main():
    mac.append('\\newcommand{\\Follow'+key+'}{'+lat+'\\xspace}')
  out['deployment']=results
  if groups:
-  table('tab_deploy.tex','Verified-state Contacts callbacks: median and range, with valid/attempted trials. Frozen trials hold 14 seconds after mutation; root-side reads do not wake the client. Callback counts are before/after foreground thaw. Each source change is one independent trial; this is not a handset replication.','tab:deploy','@{}lrllrr@{}','Deployment & Trials & Median & Range & Before & After',lines,DEPLOY_STAR)
+  table('tab_deploy.tex','Verified-state Contacts callbacks: median and range, with valid/attempted trials. Frozen trials hold 14 seconds after mutation, and root-side reads do not wake the client. Callback counts are before/after foreground thaw. Each source change is one independent trial, not a handset replication.','tab:deploy','@{}lrllrr@{}','Deployment & Trials & Median & Range & Before & After',lines,DEPLOY_STAR)
   (G/'followup_macros.tex').write_text('\n'.join(mac)+'\n',newline='\n')
  # Sensitivity model: a single write, quiescent writers, unfrozen process, deterministic 10s deferral.
  out['hold_sensitivity']=[{'hold_uniform_0_to_s':h,'decision_offset_s':2,'assumed_delay_s':10,'probability_not_delivered':min(1,8/h)}for h in [4,10,30,60]]
@@ -109,7 +109,7 @@ def main():
   lines.append(name+''.join(f" & {z['trials']} & {cell(z,'memo')}"for z in zs)+r'\\')
  if records:
   head=' & '.join(['']+[r'\multicolumn{2}{c}{'+m+'}'for m in MODELNAME.values()])+r'\\ \mhead Stratum'+r' & $n$ & Memo $-$ refresh'*len(MODELNAME)
-  table('tab_agent_tasks.tex','Resumed draft tasks (Android~15 emulator): paired difference in measured suffix latency, memoization minus refresh in the same trial (seconds; mean and trial-bootstrap 95\\% CI, 10{,}000 resamples, seed 20261116). $n$ counts trials. Memoization reuses the cached output only when the current inputs equal the pre-gap inputs; with changed inputs it regenerates like refresh.','tab:agent-tasks','@{}lrrrr@{}',head,lines,False)
+  table('tab_agent_tasks.tex','Resumed draft tasks (Android~15 emulator): paired difference in measured suffix latency, memoization minus refresh in the same trial (in seconds, mean and trial-bootstrap 95\\% CI, 10{,}000 resamples, seed 20261116). $n$ counts trials. Memoization reuses the cached output only when the current inputs equal the pre-gap inputs, and with changed inputs it regenerates like refresh.','tab:agent-tasks','@{}lrrrr@{}',head,lines,False)
  if agent:
   for z in agent:
    model='Qwen'if z['model'].startswith('qwen')else'Llama'

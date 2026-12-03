@@ -133,7 +133,7 @@ def coverage():
     lines.append("\\multicolumn{2}{@{}l}{\\stamp Contacts adapter (VERSION map)} & %s & %s & %s & %s \\\\" % tuple(va.get(k, NA) for k in ("insert", "update", "delete", "none")))
     lines.append("\\multicolumn{2}{@{}l}{SMS, calendar events, Settings: none found} & \\multicolumn{4}{c}{$\\Rightarrow$ \\Unknown} \\\\")
     table("tab_coverage.tex", "tab:coverage",
-          "Durable change evidence on Android~13: trials in which a candidate moved after one mutation of each kind by another app; ``None'' = source untouched. $\\downarrow$: moved downward in some trials. All probed candidates and the Android~15 replication are in Appendix~\\ref{app:extra}.",
+          "Durable change evidence on Android~13: trials in which a candidate moved after one mutation of each kind by another app (``None'' = source untouched). $\\downarrow$: moved downward in some trials. All probed candidates and the Android~15 replication are in Appendix~\\ref{app:extra}.",
           "@{}llrrrr@{}", "Source & Candidate & Insert & Update & Delete & None", lines, size="\\scriptsize", sep="2.4pt")
     # all candidates, API 33 vs API 35
     lines = []
@@ -141,7 +141,7 @@ def coverage():
         r35 = next((x for x in rows if x["tag"] == "e1api35" and x["key"] == r["key"]), None)
         c35 = " / ".join(cell(r35, k) for k in ("insert", "update", "delete", "none")) if r35 else NA
         lines.append("%s & %s & %s & %s \\\\" % (SRCNAME[r["source"]], r["label"], " / ".join(cell(r, k) for k in ("insert", "update", "delete", "none")), c35))
-    table("tab_allcands.tex", "tab:allcands", "Every candidate probed in the source campaign (insert / update / delete / none). API~33: %s trials; API~35: %s trials." % (S_.get("e1_trials", NA), S_.get("e1api35_trials", NA)),
+    table("tab_allcands.tex", "tab:allcands", "Every candidate probed in the source campaign (insert / update / delete / none). API~33: %s trials, API~35: %s trials." % (S_.get("e1_trials", NA), S_.get("e1api35_trials", NA)),
           "@{}llll@{}", "Source & Candidate & API 33 & API 35", lines, star=True, size="\\scriptsize", where="!ht")
 
 
@@ -193,7 +193,7 @@ def taxonomy():
         return
     lines = []
     groups = [("api33", "v3", "bg", "Android 13, background client"), ("api33", "v3", "fg", "Android 13, foreground-service client"),
-              ("api35", "v3", "bg", "Android 15, background client; mixed freezer state")]
+              ("api35", "v3", "bg", "Android 15, background client, mixed freezer state")]
     for plat, proto, client, title in groups:
         R = sorted([r for r in rows if (r["platform"], r["protocol"], r["client"]) == (plat, proto, client)], key=lambda r: gkey(r["gap"]))
         if not R:
@@ -232,7 +232,7 @@ def policy():
     R = {(r["platform"], r["protocol"], r["client"], r["gap"], r["phase"], r["policy"]): r for r in rows}
     pols = ["ev", "evr", "trig", "lme", "lm", "gl"]
     lines = []
-    for plat, proto, client, title in [("api33", "v3", "bg", "background client"), ("api33", "v3", "fg", "foreground-service client"), ("api35", "v3", "bg", "Android 15, background client; mixed freezer state")]:
+    for plat, proto, client, title in [("api33", "v3", "bg", "background client"), ("api33", "v3", "fg", "foreground-service client"), ("api35", "v3", "bg", "Android 15, background client, mixed freezer state")]:
         gaps = sorted(set(k[3] for k in R if k[:3] == (plat, proto, client)), key=gkey)
         if not gaps:
             continue
@@ -242,7 +242,7 @@ def policy():
                 cells = [pct(R[(plat, proto, client, g, phase, p)]["miss_rate"]) for p in pols]
                 lines.append("%s & %s & %s \\\\" % (GAPNAME.get(g, g), R[(plat, proto, client, g, phase, "ev")]["changed"], " & ".join(cells)))
     table("tab_policy.tex", "tab:policy",
-          "Missed changes per gap: \\% of changed fact uses that a policy used without refreshing. Derived facts are counted in ``Changed''; trial-level rates are in Table~\\ref{tab:trial}. Restart-aware = event-only plus refresh of every fact after an epoch break.",
+          "Missed changes per gap: \\% of changed fact uses that a policy used without refreshing. Derived facts are counted in ``Changed'', and trial-level rates are in Table~\\ref{tab:trial}. Restart-aware = event-only plus refresh of every fact after an epoch break.",
           "@{}lrrrrrrr@{}", "Gap & Changed & " + " & ".join(POLNAME[p] for p in pols), lines, star=True, size="\\scriptsize")
     # trial-level table (late + early) for the three key policies
     lines = []
@@ -285,8 +285,8 @@ def policy():
 \legend{Event-only, Restart-aware, \stamp-epoch, \stamp}
 \end{axis}
 \end{tikzpicture}
-\caption{Missed changes at the early decision (+2\,s), background client, Android~13. Descriptive per-use rates; trial-level uncertainty is in Table~\ref{tab:checks-trials}. Late decisions are in Table~\ref{tab:policy}.}
-\Description{Per-use missed-change rates at the early decision, grouped by lifecycle gap and policy; uncertainty is reported by independent trial elsewhere.}
+\caption{Missed changes at the early decision (+2\,s), background client, Android~13. Descriptive per-use rates, with trial-level uncertainty in Table~\ref{tab:checks-trials}. Late decisions are in Table~\ref{tab:policy}.}
+\Description{Per-use missed-change rates at the early decision, grouped by lifecycle gap and policy. Uncertainty is reported by independent trial elsewhere.}
 \label{fig:miss}
 \end{figure}
 """)
@@ -328,7 +328,7 @@ def ages():
 """ + "\n".join(plots) + r"""
 \end{axis}
 \end{tikzpicture}
-\caption{Android~13 in-epoch gaps (no gap, freezer, Doze, bucket), base facts, both decisions: event-only misses concentrate among recent changes; none occur in the tested foreground-service schedules. Restart-aware equals event-only here (no epoch break).}
+\caption{Android~13 in-epoch gaps (no gap, freezer, Doze, bucket), base facts, both decisions: event-only misses concentrate among recent changes, and none occur in the tested foreground-service schedules. Restart-aware equals event-only here (no epoch break).}
 \Description{Missed-change rates by change age for Android 13 event-only background and foreground-service clients and the optimistic StampCheck probe. Recent changes dominate background misses in the staged schedules.}
 \label{fig:age}
 \end{figure}
@@ -368,7 +368,7 @@ def cost():
     if S_.get("e8_call_s_med") is not None:
         lines.append("\\midrule\n\\multicolumn{5}{@{}l}{LLM re-derivation (1 fact): median %s\\,s (Qwen2.5-7B, local GPU)} \\\\" % f(S_["e8_call_s_med"], 2))
     table("tab_cost.tex", "tab:cost",
-          "Per-use cost: provider refresh of one fact and \\stamp validation of one source (Refresh, Validate: medians over late decisions of the gap campaign, ms); GUI re-observation of one fact through the stock app (GUI warm, GUI cold: s).",
+          "Per-use cost: provider refresh of one fact and \\stamp validation of one source (Refresh, Validate: medians over late decisions of the gap campaign, ms), and GUI re-observation of one fact through the stock app (GUI warm, GUI cold: s).",
           "@{}lrrrr@{}", "Source & Refresh & Validate & GUI warm & GUI cold", lines, size="\\footnotesize", sep="3pt")
     mac("GuiS", f(S_.get("e4_gui_s_med"), 1)); mac("GuiSLo", f(S_.get("e4_gui_s_lo"), 1)); mac("GuiSHi", f(S_.get("e4_gui_s_hi"), 1))
     mac("EFourN", S_.get("e4_n", NA)); mac("EFourOk", S_.get("e4_ok", NA))
@@ -394,7 +394,7 @@ def e8():
         mac("EightLmUnnecUnk" + tag, r["lm_unnec_unknown"]); mac("EightLmFaster" + tag, r["lm_faster_than_memo"])
         mac("EightMemoStale" + tag, r["memo_stale"]); mac("EightLmStale" + tag, r["lm_stale"])
     table("tab_e8.tex", "tab:e8",
-          "Memory of LLM-derived facts (10 derived facts, local Qwen2.5-7B). Cost model, not end-to-end latency: per decision, the sum of the individually timed LLM calls a policy would make plus its provider reads (s; median, bootstrap 95\\% CI). Last column: facts re-derived per decision (global / restart-aware / \\stamp / memoization). No policy except event-only made a stale decision.",
+          "Memory of LLM-derived facts (10 derived facts, local Qwen2.5-7B). Cost model, not end-to-end latency: per decision, the sum of the individually timed LLM calls a policy would make plus its provider reads (in s, median and bootstrap 95\\% CI). Last column: facts re-derived per decision (global / restart-aware / \\stamp / memoization). No policy except event-only made a stale decision.",
           "@{}lrrrrrrr@{}", "Condition & Trials & Changed & Global & Restart-aware & \\stamp & Memoization & Re-derived", lines, star=True, size="\\footnotesize")
     mac("EightTrials", S_.get("e8_trials", NA)); mac("EightCallS", f(S_.get("e8_call_s_med"), 2))
 
@@ -411,10 +411,10 @@ def e3():
         W[(r["mode"], r["where"])][0] += int(r["stale"]) * int(r["n"])
         W[(r["mode"], r["where"])][1] += int(r["n"])
     lines = []
-    for mode, wh, label in [("obs", "before_action", "check at observation; change before the action"),
-                            ("bnd", "before_check", "boundary check; change before the check"),
-                            ("bnd", "overlaps_check_or_residual", "boundary check; change overlaps check or residual"),
-                            ("bnd", "after_effect", "boundary check; change after the effect")]:
+    for mode, wh, label in [("obs", "before_action", "check at observation, change before the action"),
+                            ("bnd", "before_check", "boundary check, change before the check"),
+                            ("bnd", "overlaps_check_or_residual", "boundary check, change overlaps check or residual"),
+                            ("bnd", "after_effect", "boundary check, change after the effect")]:
         k, n = W.get((mode, wh), [0, 0])
         lines.append("%s & %d/%d \\\\" % (label, k, n))
         mac("Bnd%s%s" % (mode.capitalize(), "".join(x.capitalize() for x in wh.split("_"))), "%d/%d" % (k, n))
@@ -423,14 +423,14 @@ def e3():
             lines.append("%s, no change (control) & %s/%s \\\\" % ("observation check" if r["mode"] == "obs" else "boundary check", r["stale"], r["n"]))
     B = rd("e3_bins.csv")
     if B:
-        lines.append("\\midrule\\multicolumn{2}{@{}l}{\\emph{Boundary check; change starts $t$ ms after the check starts}}\\\\")
+        lines.append("\\midrule\\multicolumn{2}{@{}l}{\\emph{Boundary check, change starts $t$ ms after the check starts}}\\\\")
         for b in B:
             lines.append("$t\\in[%s,%s)$ & %s/%s \\\\" % (b["from_ms"], b["to_ms"], b["stale"], b["n"]))
         e_ = [b for b in B if -10 <= int(b["from_ms"]) < 10]; l_ = [b for b in B if int(b["from_ms"]) >= 10]
         mac("BinEarlyK", sum(int(b["stale"]) for b in e_)); mac("BinEarlyN", sum(int(b["n"]) for b in e_))
         mac("BinLateK", sum(int(b["stale"]) for b in l_)); mac("BinLateN", sum(int(b["n"]) for b in l_))
     table("tab_boundary.tex", "tab:boundary",
-          "Validation vs.\\ commitment: later-read mismatches (number used differs from Dana's number read after the call-log effect; for overlapping writes, not necessarily stale at the effect) by change placement.",
+          "Validation vs.\\ commitment: later-read mismatches by change placement (the number used differs from Dana's number read after the call-log effect. For overlapping writes, a mismatch is not necessarily stale at the effect).",
           "@{}lr@{}", "Placement of the change & Mismatches", lines, size="\\footnotesize")
     mac("EThreeTrials", S_.get("e3_trials", NA)); mac("CteMs", f(S_.get("e3_check_to_effect_ms"), 1)); mac("CteMsInt", f(S_.get("e3_check_to_effect_ms"), 0)); mac("CteMax", f(S_.get("e3_cte_max"), 0))
 
@@ -448,7 +448,7 @@ def persource():
             NA if der else pct(int(r["lab_UNKNOWN"] or 0) / u), pct(int(r["unch_fresh"] or 0) / max(1, un)),
             NA if der else pct(int(r["unch_false"] or 0) / max(1, un)), r["chg_detected"], ch, r["evr_miss"], ch, r.get("evr_miss_early", NA), r.get("changed_early", NA)))
     table("tab_persource.tex", "tab:persource",
-          "\\stamp per source (gap campaign, background, late decision). Reused: unchanged uses served from memory. False inval.: unchanged uses marked \\Changed. Last columns: changed uses refreshed by \\stamp; changed uses missed by restart-aware event-only at the late and at the early decision.",
+          "\\stamp per source (gap campaign, background, late decision). Reused: unchanged uses served from memory. False inval.: unchanged uses marked \\Changed. Last columns: changed uses refreshed by \\stamp, and changed uses missed by restart-aware event-only at the late and at the early decision.",
           "@{}lrrrrrrrrr@{}", "Source & Uses & Chg.\\% & Fresh\\% & Unkn.\\% & Reused\\% & False inval.\\% & \\stamp refr. & Restart missed & early", lines, size="\\scriptsize", sep="2pt")
 
 
@@ -466,7 +466,7 @@ def aw():
     mac("AwRead", len(R2)); mac("AwReadWm", sum(1 for r in R2 if r["task_class"] == "watermark"))
     mac("AwReadApi", sum(1 for r in R2 if r["task_class"] == "api-only")); mac("AwReadGui", sum(1 for r in R2 if r["task_class"] == "gui-only"))
     mac("AwReadAnyWm", sum(int(r["any_watermark"]) for r in R2))
-    table("tab_aw.tex", "tab:aw", "Historical app/name-based AndroidWorld census. Store classes describe candidate evidence, not certified query coverage. Right column: name-rule candidates for reading pre-existing state; the nine-validator inspection qualifies this rule.",
+    table("tab_aw.tex", "tab:aw", "Historical app/name-based AndroidWorld census. Store classes describe candidate evidence, not certified query coverage. Right column: name-rule candidates for reading pre-existing state. The nine-validator inspection qualifies this rule.",
           "@{}lrr@{}", "Stores behind the task & All tasks & Reads existing state", lines, size="\\footnotesize")
 
 
@@ -476,7 +476,7 @@ def sig():
         return
     fmt = lambda x: "$<$10$^{-6}$" if float(x) < 1e-6 else ("%.2g" % float(x))
     PL = {"api33": "Android 13", "api35": "Android 15"}
-    table("tab_sig.tex", "tab:sig", "Trials with at least one stale decision at the early decision, restart-aware event-only vs.\\ \\stamp (background client), for cells where restart-aware has stale trials: Exact paired test on discordant trials, Holm-corrected. The optimistic stamp checker has zero observed misses in these staged cells; this is not a guarantee about concurrent writes.",
+    table("tab_sig.tex", "tab:sig", "Trials with at least one stale decision at the early decision, restart-aware event-only vs.\\ \\stamp (background client), for cells where restart-aware has stale trials: Exact paired test on discordant trials, Holm-corrected. The optimistic stamp checker has zero observed misses in these staged cells. This is not a guarantee about concurrent writes.",
           "@{}llrrrr@{}", "Platform & Gap & Restart-aware & \\stamp & $p$ & $p_{\\mathrm{Holm}}$",
           ["%s & %s & %s & %s & %s & %s \\\\" % (PL[r["platform"]], GAPNAME.get(r["gap"], r["gap"]), r["evr"], r["lm"], fmt(r["p"]), fmt(r["p_holm"])) for r in rows],
           size="\\footnotesize", where="!ht")
@@ -547,7 +547,7 @@ def e9():
             v = S_.get("e9_%s_%s" % (plat, k)); mac("Nine%s%s" % (nm2, T), f(abs(v) if "first" in k else v, 2 if "first" in k else 1) if v is not None else NA)
     metrics = ["Trials", "Stayed frozen", "Killed", "Changes", "Hold $\\geq$ (min)", "Lost sources", "Unseen last", "Callbacks", "Restart-aware miss"]
     lines = ["%s & %s \\\\" % (m_, " & ".join(c[i] for c in cols)) for i, m_ in enumerate(metrics)]
-    table("tab_frozen.tex", "tab:frozen", "Long frozen holds by Android release; protocol and row definitions in \\S\\ref{sec:meas-frozen}.",
+    table("tab_frozen.tex", "tab:frozen", "Long frozen holds by Android release (protocol and row definitions in \\S\\ref{sec:meas-frozen}).",
           "@{}l" + "r" * len(cols) + "@{}", " & ".join(["Metric"] + names), lines, size="\\footnotesize", where="b")
 
 
@@ -593,7 +593,7 @@ def e10():
             mac("Dep%sKill" % tag, "yes" if base["am_kill"]["killed"] else "no"); mac("Dep%sForce" % tag, fstr)
             if lat:
                 mac("Dep%sLatMax" % tag, ("%s\\,ms" % f(max(lat), 0)) if max(lat) < 1000 else ("%s\\,s" % f(max(lat) / 1000.0, 1)))
-    table("tab_deploy.tex", "tab:deploy", "Which gaps apply to which deployment of the same client: process state and oom\\_score\\_adj on the home screen; median delay from a provider change to its first callback (callbacks received / changes); whether the freezer (2\\,s debounce) froze it within 10\\,s; whether \\texttt{am kill} ended it; what \\texttt{am force-stop} did. ``At thaw'': with the short debounce the background client was frozen during the wait, so callbacks came only when it was woken (the deferral itself is in Table~\\ref{tab:latency}).",
+    table("tab_deploy.tex", "tab:deploy", "Which gaps apply to which deployment of the same client: process state and oom\\_score\\_adj on the home screen, median delay from a provider change to its first callback (callbacks received / changes), whether the freezer (2\\,s debounce) froze it within 10\\,s, whether \\texttt{am kill} ended it, and what \\texttt{am force-stop} did. ``At thaw'': with the short debounce the background client was frozen during the wait, so callbacks came only when it was woken (the deferral itself is in Table~\\ref{tab:latency}).",
           "@{}llrrrrrrl@{}", "Deployment & Platform & ProcState & oom\\_adj & First callback & Recv. & Frozen & am kill & Force-stop", lines, star=True, size="\\scriptsize")
 
 
@@ -624,7 +624,7 @@ def e11():
         T = "Bg" if mode == "bg" else "Fg"
         mac("Cost%sCpu" % T, f(cpu / 100.0, 2) if cpu is not None else NA); mac("Cost%sPss" % T, f(pss / 1024.0, 1) if pss is not None else NA)
         mac("Cost%sPower" % T, sci(pw) if pw is not None else NA); mac("Cost%sN" % T, len(R))
-    table("tab_fgcost.tex", "tab:fgcost", "Cost of keeping the memory in a foreground service (Android~13), per window with a change by another app every 20\\,s: medians of CPU time, PSS and BatteryStats' estimated charge for the client's UID (a power-profile estimate on an emulator, not a battery measurement; ``not listed'': below BatteryStats' reporting threshold; in parentheses: windows in which it was listed).",
+    table("tab_fgcost.tex", "tab:fgcost", "Cost of keeping the memory in a foreground service (Android~13), per window with a change by another app every 20\\,s: medians of CPU time, PSS and BatteryStats' estimated charge for the client's UID (a power-profile estimate on an emulator, not a battery measurement). Here ``not listed'' means below BatteryStats' reporting threshold, and parentheses give windows in which it was listed.",
           "@{}lrrrrr@{}", "Client & Windows & Window (min) & CPU (s) & PSS (MB) & Est. charge (mAh)", lines, size="\\footnotesize")
 
 
@@ -691,7 +691,7 @@ def e13():
         mac("Host%sFaster" % T, r["evcheck_faster"]); mac("Host%sN" % T, r["n"]); mac("Host%sReread" % T, f(r["reread_mean"], 1))
         mac("Host%sMiss" % T, r["evcheck_miss"]); mac("Host%sChanged" % T, r["changed_facts"])
     mac("HostQueryMs", f(S_.get("e13_content_query_ms_med"), 0)); mac("HostShellMs", f(S_.get("e13_shell_cmd_ms_med"), 0))
-    table("tab_host.tex", "tab:host", "A host agent reading the phone over adb (Android~13): time per decision (s; median, bootstrap 95\\% CI) to re-read all 16 base facts (global refresh, which for base facts is also input memoization) and to check watermarks and re-read what they do not mark \\Fresh (\\stamp). Missed: changed facts not re-read.",
+    table("tab_host.tex", "tab:host", "A host agent reading the phone over adb (Android~13): time per decision (in s, median and bootstrap 95\\% CI) to re-read all 16 base facts (global refresh, which for base facts is also input memoization) and to check watermarks and re-read what they do not mark \\Fresh (\\stamp). Missed: changed facts not re-read.",
           "@{}lrrrrrr@{}", "Decisions & $n$ & Global (s) & \\stamp (s) & \\stamp faster & Re-reads & Missed", lines, size="\\footnotesize")
 
 

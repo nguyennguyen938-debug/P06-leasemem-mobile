@@ -768,7 +768,7 @@ def per_unit(M):
     rows, U = [], {'fcl': {}, 'lost': {}, 'cte': {}, 'gap_builds': set(), 'fcl_builds': set()}
     for u, rs in by_unit(M['deploy']):
         B = deploy(rs)
-        res = '; '.join('%s: %s' % (USRC[s], ', '.join('%s %s' % (UMODE[m], dur(st.median(z['delays_ms'])) if z['delays_ms'] else 'held' if z['valid'] else 'n/a')
+        res = ' / '.join('%s: %s' % (USRC[s], ', '.join('%s %s' % (UMODE[m], dur(st.median(z['delays_ms'])) if z['delays_ms'] else 'held' if z['valid'] else 'n/a')
                                                        for (s2, m), z in B.items() if s2 == s)) for s in dict.fromkeys(s for s, _ in B))
         rows.append(('Callbacks', u, build_ids(rs), kn(sum(z['valid'] for z in B.values()), sum(z['attempted'] for z in B.values())), res))
     for u, rs in by_unit(current(M['gaps'], defaultdict(Counter))):
@@ -785,7 +785,7 @@ def per_unit(M):
             a, b = sum(x for x, _ in k), sum(y for _, y in k); U['lost'][u] = a == b
             parts.append('Ev %s (lost)' % kn(a, b))
         rows.append(('Gaps', u, build_ids(rs), kn(sum(z['n'] for z in G.values()), sum(z['att'] for z in G.values())),
-                     '%s: %s' % (', '.join(UGAP.get(g, g) for g in G), '; '.join(parts) or 'n/a')))
+                     '%s: %s' % (', '.join(UGAP.get(g, g) for g in G), ', '.join(parts) or 'n/a')))
     for u, rs in by_unit(M['stock']):
         Z = race(rs); n = sum(z['n'] for z in Z.values())
         rows.append(('Anchoring race', u, build_ids(rs), str(n), 'stale \\Fresh after %s updates or inserts to stamped sources' % kn(*race_kinds(rs)['stamped'])))
@@ -797,7 +797,7 @@ def per_unit(M):
         BD = boundary(rs)
         if BD:
             U['cte'][u] = st.median(BD['cte']) if BD['cte'] else None
-            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'CTE %s\\,ms; overlap mismatch %s%s' % (
+            rows.append(('Action boundary', u, build_ids(rs), str(BD['n']), 'CTE %s\\,ms, overlap mismatch %s%s' % (
                 '%.1f' % U['cte'][u] if BD['cte'] else 'n/a', kn(*BD['k']('bnd', 'overlaps')),
                 ' (band only)' if all('band' in r['_file'] for r in rs) else '')))
     # the other tests, so that every unit behind a reported trial has a row
@@ -813,7 +813,7 @@ def per_unit(M):
         PF = pitfalls(rs)
         if PF:
             parts = ['%s %s' % (w, kn(*PF[k])) for k, w in (('mtime', 'mtime kept'), ('clock', 'clock stale'), ('sms', 'SMS id reused')) if PF[k][1]]
-            rows.append(('Pitfalls', u, build_ids(rs), str(sum(PF[k][1] for k in ('mtime', 'clock', 'sms'))), '; '.join(parts)))
+            rows.append(('Pitfalls', u, build_ids(rs), str(sum(PF[k][1] for k in ('mtime', 'clock', 'sms'))), ', '.join(parts)))
     for u, rs in by_unit(M['reset']):
         RS = reset(rs)
         if RS:
@@ -1379,7 +1379,7 @@ REPLACED = 'superseded by rerun with StampCheck verdicts'
 def gaps_note(G):
     """Gap caption tail: trials replaced by reruns, excluded trials per gap, and what ended the client in no-gap trials."""
     rep = sum(z['excluded'][REPLACED] for z in G.values())
-    s = ' Runs whose client recorded no \\stamp verdicts were rerun gap by gap; their %d trials are not counted.' % rep if rep else ''
+    s = ' Runs whose client recorded no \\stamp verdicts were rerun gap by gap, and their %d trials are not counted.' % rep if rep else ''
     ex = ['%d %s trial%s (%s)' % (n, GSHORT.get(g, g), 's' * (n != 1), w) for g, z in G.items() for w, n in sorted(z['excluded'].items()) if w != REPLACED]
     s += ' Excluded: %s.' % ', '.join(ex) if ex else ''
     d = G.get('none', {}).get('exit_desc')
@@ -1398,8 +1398,8 @@ def host_note(HO, order):
     tr = [t for z in HO.values() for t in z['transport'].values()]
     return (' Write cases alternated trial by trial on %s unit%s and arm order was randomized, so the differences between write cases'
             ' are not an order, warm-up or unit effect. On device and adb (refresh / \\stamp): median time of the batch on the phone, and'
-            ' median host round trip minus that time%s, so the differences between arms and between write cases arise on the phone;'
-            ' the cause of the write-case differences was not measured.'
+            ' median host round trip minus that time%s, so the differences between arms and between write cases arise on the phone.'
+            ' The cause of the write-case differences was not measured.'
             % ({1: 'one'}.get(units, units), 's' if units > 1 else '', ', from %.1f to %.1f\\,ms in every arm and case' % (min(tr), max(tr)) if tr else ''))
 
 
@@ -1423,7 +1423,7 @@ def tables(gen, R):
         held = 'held' if mode == 'bg_freezer' and z['valid'] else 'n/a'     # no valid trial: nothing was held
         rows.append(f"{NAMES[mode]} & {z['valid']}/{z['attempted']} & {dur(st.median(d)) if d else held} & "
                     f"{'[%s, %s]' % (dur(min(d)), dur(max(d))) if d else 'n/a'} & {kn(z['before_thaw'], z['valid']) if z['valid'] else 'n/a'}\\\\")
-    table(gen, 'tab_phys_deploy.tex', "Pixel~8: callbacks per source and deployment, counted only for the trial's own source; valid/attempted trials, median and range of the delay, trials with a callback before thaw." + why(sum((z['excluded'] for z in R['deploy'].values()), Counter()), 'frozen trials'),
+    table(gen, 'tab_phys_deploy.tex', "Pixel~8: callbacks per source and deployment, counted only for the trial's own source (valid/attempted trials, median and range of the delay, trials with a callback before thaw)." + why(sum((z['excluded'] for z in R['deploy'].values()), Counter()), 'frozen trials'),
           'lrrrr', 'Deployment & Trials & Median & Range & Before thaw', rows, 'B1 deployment trials',
           extra=[r'\mgroup{5}{%s: %s}' % (SOURCES[x], NR) for x in SOURCES if x in NOT_RUN])
 
@@ -1433,7 +1433,7 @@ def tables(gen, R):
         if c['main'] and c['source'] not in NOT_RUN:
             cell = lambda k: kn(c[k + '_k'], c[k + '_n']) + ('$^{\\downarrow}$' if c.get(k + '_down') else '') if c.get(k + '_n') else 'n/a'
             rows.append(f"{SRCNAME[c['source']]} & {c['label']} & " + ' & '.join(cell(k) for k in ('insert', 'update', 'delete', 'none')) + r'\\')
-    table(gen, 'tab_phys_coverage.tex', 'Pixel~8: trials in which a candidate stamp moved after one mutation of each kind by another app (%s trials); None = source untouched; $\\downarrow$: moved downward in some trials.' % cov.get('n', r'\PhysTBD{coverage trials}'),
+    table(gen, 'tab_phys_coverage.tex', 'Pixel~8: trials in which a candidate stamp moved after one mutation of each kind by another app (%s trials). None = source untouched. $\\downarrow$: moved downward in some trials.' % cov.get('n', r'\PhysTBD{coverage trials}'),
           'llrrrr', 'Source & Candidate & Insert & Update & Delete & None', rows, 'B3 coverage trials',
           extra=[r'%s & \multicolumn{5}{l}{%s}\\' % (SRCNAME[x], NR) for x in sorted(NOT_RUN)],
           font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')   # as the emulator Table tab:coverage; fits one column
@@ -1458,9 +1458,9 @@ def tables(gen, R):
             rows.append(f"{SRCNAME.get(x, x)}{note} & " + ' & '.join(kn(*z['k'][k]) if k in z['k'] else 'n/a' for k in KINDS)
                         + f" & {R['race'][x]['unknown']}/{R['race'][x]['n']}\\\\")
     table(gen, 'tab_phys_race.tex', 'Pixel~8: a separate app writes once between the optimistic anchor\\textquoteright s fact read and its watermark assignment.'
-          ' Write columns: trials in which \\stamp returned \\Fresh for the changed value, out of trials with that write; last column: trials in which'
-          ' strict \\sys returned \\Unknown. The write schedule is seeded and deterministic (writes cycle through update, delete and insert;'
-          ' Settings only updates), so each cell is a fixed outcome of source and write kind: the counts are counterexamples, not frequencies.'
+          ' Write columns: trials in which \\stamp returned \\Fresh for the changed value, out of trials with that write. Last column: trials in which'
+          ' strict \\sys returned \\Unknown. The write schedule is seeded and deterministic (writes cycle through update, delete and insert,'
+          ' while Settings only updates), so each cell is a fixed outcome of source and write kind: the counts are counterexamples, not frequencies.'
           ' Every update or insert to a source with an active stamp returned stale \\Fresh (\\PhysRaceStampedStale), every delete there was caught'
           ' (\\PhysRaceDeletesCaught), and \\stamp returned \\Unknown for every trial of the other sources (\\PhysRaceStamplessUnknown).',
           'lrrrr', r'Source & Update & Insert & Delete & \Unknown', rows, 'B4 race trials',
@@ -1478,16 +1478,16 @@ def tables(gen, R):
         aim, mid = Counter(t['place'] for t in BK if t['pos'] == 'during2'), [t for t in BK if t['pos'] in ('b1_b2', 'during2', 'b2_b3')]
         hit = ['%d %s' % (n, w) for w, n in (('overlapped it', aim['overlap']), ('ended before it began', aim['before']), ('began after it ended', aim['after'])) if n]
         note = (' Of the %d writes aimed at the query, %s. The generation of read~2 exceeded that of read~1 in %s trials with a write between'
-                ' the reads, deletes included; no row returned had a \\texttt{generation\\_modified} above read~2 (%s), and \\texttt{getVersion} never'
+                ' the reads, deletes included. No row returned had a \\texttt{generation\\_modified} above read~2 (%s), and \\texttt{getVersion} never'
                 ' differed (%s).' % (sum(aim.values()), ' and '.join([', '.join(hit[:-1]), hit[-1]] if len(hit) > 1 else hit),
                                      kn(sum(t['rose'] for t in mid), len(mid)), kn(sum(t['ahead'] for t in BK), len(BK)), kn(sum(t['ver'] for t in BK), len(BK))))
     table(gen, 'tab_phys_bracket.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(R['bkt']['build']) if BK else '') + ', Android~17, %s: MediaStore'
           ' bracket against \\stamp on the same reads. Read~1 takes \\texttt{getVersion} and the volume generation, one query returns the'
-          ' rows with \\texttt{generation\\_modified}, and read~2 repeats read~1; another app writes once where the row says. The bracket uses'
-          ' read~1 and returns \\Fresh only if both reads agree and no row returned is newer; \\stamp uses read~2, the stamp read after the values'
+          ' rows with \\texttt{generation\\_modified}, and read~2 repeats read~1. Another app writes once where the row says. The bracket uses'
+          ' read~1 and returns \\Fresh only if both reads agree and no row returned is newer. \\stamp uses read~2, the stamp read after the values'
           ' as in Table~\\ref{tab:phys-race}. Either answers \\Unknown if \\texttt{getVersion} changed, \\Changed if a cached row is gone or a'
           ' row is newer than its generation. Stale: the cached value differs from a final query (trials). Verdicts: F \\Fresh, C \\Changed,'
-          ' U \\Unknown; wrong: \\Fresh while stale.' % ('%d units' % R['bkt']['units'] if R['bkt']['units'] > 1 else 'one unit') + note,
+          ' U \\Unknown. Wrong: \\Fresh while stale.' % ('%d units' % R['bkt']['units'] if R['bkt']['units'] > 1 else 'one unit') + note,
           'llrrrrr', r'Write & Kind & Stale & Bracket & Wrong & \stamp & Wrong', rows, 'MediaStore bracket trials', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
     TK, rows = R['task']['levels'], []
@@ -1505,22 +1505,22 @@ def tables(gen, R):
     T = R['task']
     who = ('%d units' % T['units'] if T['units'] > 1 else 'one unit') + (', %s' % ('one run' if T['runs'] == 1 else '%d runs' % T['runs']) if T['runs'] else '')
     table(gen, 'tab_phys_task.tex', 'Pixel~8a' + (' (build \\texttt{%s})' % tex(T['build']) if rows else '') + ', Android~17, %s: photo-album task'
-          ' (%s%s steps per size; medians in ms with decision counts; Wrong and Alarm counts; mean-cost Break-even \\Fresh share).'
+          ' (%s%s steps per size, medians in ms with decision counts, Wrong and Alarm counts, mean-cost Break-even \\Fresh share).'
           ' Protocol and wrong-list timing are in the text.'
-          % (who, sizes + ' album/volume images; ' if sizes else '', span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if rows else '\\PhysTBD{steps}'),
+          % (who, sizes + ' album/volume images, ' if sizes else '', span(sorted({sum(z['kinds'].values()) for z in TK.values()})) if rows else '\\PhysTBD{steps}'),
           'lrrrrrr', r'Policy & All & \Fresh & Re-read & Wrong & Alarm & Break-even', rows, 'photo-album task steps', font=r'\scriptsize\setlength{\tabcolsep}{2.4pt}')
 
     BD, rows = R['boundary'], []
     if BD:
         wall_at = lambda m, w: '/'.join(str(BD['wall_at'][m, w, c]) for c in ('stale', 'fresh', 'undetermined')) if any(BD['wall_at'][m, w, c] for c in ('stale', 'fresh', 'undetermined')) else 'n/a'
-        for lab, m, w in [('observation check; change before action', 'obs', 'before_action'), ('boundary check; change before check', 'bnd', 'before_check'),
-                          ('boundary check; change overlaps', 'bnd', 'overlaps'), ('boundary check; change after effect', 'bnd', 'after_effect'),
-                          ('boundary check; no change (control)', 'bnd', 'none'), ('observation check; no change (control)', 'obs', 'none')]:
+        for lab, m, w in [('observation check, change before action', 'obs', 'before_action'), ('boundary check, change before check', 'bnd', 'before_check'),
+                          ('boundary check, change overlaps', 'bnd', 'overlaps'), ('boundary check, change after effect', 'bnd', 'after_effect'),
+                          ('boundary check, no change (control)', 'bnd', 'none'), ('observation check, no change (control)', 'obs', 'none')]:
             rows.append(f"{lab} & {kn(*BD['k'](m, w))} & {wall_at(m, w)}\\\\")
         rows += [f"change starts within 10\\,ms of check & {kn(*BD['bins']['near'])} & n/a\\\\", f"change starts 10 to 60\\,ms after check & {kn(*BD['bins']['late'])} & n/a\\\\"]
         rows += [f"excluded: {w} & {c} & \\\\" for w, c in sorted(BD['excluded'].items())]
     table(gen, 'tab_phys_boundary.tex', 'Pixel~8' + (' (%d valid trials, ' % BD['n'] if BD else ' (')
-          + 'median check-to-effect \\PhysCteMs\\,ms): later-read mismatches (mismatches/trials) versus effect-time outcomes (stale/fresh/undetermined) by change placement; timing definitions and schedule in text.',
+          + 'median check-to-effect \\PhysCteMs\\,ms): later-read mismatches (mismatches/trials) versus effect-time outcomes (stale/fresh/undetermined) by change placement. Timing definitions and schedule are in the text.',
           'lrr', 'Placement of the change & Mismatches & At effect time', rows, 'B9 boundary trials', font=r'\scriptsize\setlength{\tabcolsep}{3pt}')
 
     PF, rows = R['pitfalls'], []
@@ -1546,7 +1546,7 @@ def tables(gen, R):
         rows = [f'Holds valid/run & {F["valid"]}/{F["run"]}\\\\', f'Stayed frozen & {F["stayed"]}\\\\', f'Killed & {F["died"]}\\\\', f'Changes & {F["changes"]}\\\\',
                 f'Hold $\\geq$ (min) & {F["hold_min"]:.1f}\\\\', f'Lost sources & {F["lost"]}/{F["src"]}\\\\', f'Unseen last & {F["unseen"]}/{F["src"]}\\\\',
                 f'Callbacks & {F["callbacks"]}\\\\', 'Restart-aware miss & %d/%d/%d\\\\' % tuple(F['evr'])]
-    table(gen, 'tab_phys_frozen.tex', 'Pixel~8: long frozen holds, same metrics as Table~\\ref{tab:frozen}; lost and unseen sources count holds that stayed frozen; last row: changed uses missed by restart-aware event-only at +2/+14/+120\\,s.' + why(F.get('excluded'), 'holds'),
+    table(gen, 'tab_phys_frozen.tex', 'Pixel~8: long frozen holds, same metrics as Table~\\ref{tab:frozen}. Lost and unseen sources count holds that stayed frozen. Last row: changed uses missed by restart-aware event-only at +2/+14/+120\\,s.' + why(F.get('excluded'), 'holds'),
           'lr', 'Metric & Phone', rows, 'B5 frozen holds')
 
     HO = R['host']
@@ -1554,20 +1554,20 @@ def tables(gen, R):
             f"{'%.1f [%.1f, %.1f]' % z['gain']} & {z['reads'][0]:.1f} / {z['reads'][1]:.1f} & "
             + ' & '.join(' / '.join('%.1f' % z[k][a] for a in ('refresh', 'stamp')) if all(a in z[k] for a in ('refresh', 'stamp')) else 'n/a' for k in ('dev', 'transport'))
             + '\\\\' for c, z in HO.items()]
-    table(gen, 'tab_phys_host.tex', 'Pixel~8: matched host helper with a batched \\stamp arm; median batch latency in milliseconds, paired mean of refresh minus \\stamp with trial-bootstrap 95\\% CI, and facts read per batch (refresh / \\stamp); \\stamp re-reads only the facts its stamps do not confirm.' + host_note(HO, R['host_order']),
+    table(gen, 'tab_phys_host.tex', 'Pixel~8: matched host helper with a batched \\stamp arm, showing median batch latency in milliseconds, paired mean of refresh minus \\stamp with trial-bootstrap 95\\% CI, and facts read per batch (refresh / \\stamp). \\stamp re-reads only the facts its stamps do not confirm.' + host_note(HO, R['host_order']),
           'lrrrrrrrr', r'Writes & Trials & Refresh & \stamp & Relay & Refresh $-$ \stamp [CI] & Reads & On device & adb', rows, 'B6 host trials', star=True)
     CT = R['continuous']
     rows = [f"{a} & {c['fresh']} & {c['stale_at_certification']} & {c['stale_at_action_only']} & {c['ambiguous']}\\\\" for a, c in sorted(CT.items())]
-    table(gen, 'tab_phys_continuous.tex', 'Pixel~8: continuous writes to Dana\\textquoteright s number while each arm checks and then acts. Each arm trial is judged by the true number, from the writer\\textquoteright s timestamps, at two instants: check completion (end of the arm\\textquoteright s read batch) and action (start of its effect). Stale at check: the value used differs from the number at check completion; for refresh, a write committed between its read and the end of the batch. Stale at action: right at check completion, wrong at the action. Ambiguous: an instant falls inside a write\\textquoteright s commit window (from the write call to its completion), where the true number is undefined.',
+    table(gen, 'tab_phys_continuous.tex', 'Pixel~8: continuous writes to Dana\\textquoteright s number while each arm checks and then acts. Each arm trial is judged by the true number, from the writer\\textquoteright s timestamps, at two instants: check completion (end of the arm\\textquoteright s read batch) and action (start of its effect). Stale at check: the value used differs from the number at check completion (for refresh, a write committed between its read and the end of the batch). Stale at action: right at check completion, wrong at the action. Ambiguous: an instant falls inside a write\\textquoteright s commit window (from the write call to its completion), where the true number is undefined.',
           'lrrrr', 'Arm & Fresh & Stale at check & Stale at action & Ambiguous', rows, 'B7 continuous trials')
 
     rows = ['%s & \\path{%s} & \\path{%s} & %s & %s\\\\' % r for r in R['units']]
     table(gen, 'tab_phys_units.tex', 'Pixel~8 trials per unit (\\texttt{device\\_instance}) and build, each test with the rules of its own table'
           ' (Tables~\\ref{tab:phys-deploy}, \\ref{tab:phys-gaps}, \\ref{tab:phys-race}, \\ref{tab:phys-host} and \\ref{tab:phys-boundary}). Callbacks:'
           ' Ct.\\ Contacts, MS MediaStore, fz.\\ frozen, asst.\\ bound assistant. Gaps (fz.\\ freezer, bkt.\\ bucket, unreg.\\ unregister, f-stop force-stop,'
-          ' rev.\\ revoke): first-callback median over the no-gap, Doze and bucket gaps (deferred) and over the freezer gap; Ev $k/n$ (lost): event-only'
+          ' rev.\\ revoke): first-callback median over the no-gap, Doze and bucket gaps (deferred) and over the freezer gap, and Ev $k/n$ (lost) gives event-only'
           ' misses at +14\\,s over the gaps that end observer coverage. Host helper: paired mean per write case (no, one, cont.\\ continuous). Action'
-          ' boundary: CTE check-to-effect median; overlap mismatch: overlap later-read mismatch; band only: band schedule only. n/a: no valid trial.'
+          ' boundary: CTE is the check-to-effect median, overlap mismatch is overlap later-read mismatch, and band only means band schedule only. n/a: no valid trial.'
           ' Every unit behind a reported trial has a row (%s units).'
           % len({r[1] for r in R['units']}),
           'lllrl', 'Test & Unit & Build & Trials & Per-unit result', rows, 'per-unit trials', star=True, font=r'\footnotesize\setlength{\tabcolsep}{3pt}')
@@ -1595,44 +1595,44 @@ def tables(gen, R):
     same = ['the S25 (\\PhysSamsungRaceSameAsPixel)', 'the Pixel~9 (\\PhysNineRaceSameAsPixel)'] + (['the Pixel~8a (\\PhysEightARaceSameAsPixel)'] if A8['same'][1] else [])
     table(gen, 'tab_phys_samsung.tex', 'Galaxy~S25' + ident(S['trials']) + ', Android~15, Pixel~9' + (' (build \\texttt{%s})' % tex(build_ids(P9['trials'])) if P9['trials'] else '') + ', Android~16,'
           + (' and Pixel~8a (build \\texttt{%s}), Android~17,' % tex(build_ids(A8['tests'])) if A8['tests'] else '') + ' against Pixel~8,'
-          ' with the rules of Tables~\\ref{tab:phys-deploy} and~\\ref{tab:phys-race}; callbacks: median delay (valid/attempted trials). No-delay flag: the'
+          ' with the rules of Tables~\\ref{tab:phys-deploy} and~\\ref{tab:phys-race}. Callbacks: median delay (valid/attempted trials). No-delay flag: the'
           ' callback\\textquoteright s flags carry \\texttt{ContentResolver}\\textquoteright s hidden \\texttt{NOTIFY\\_NO\\_DELAY} bit, with which'
           ' \\texttt{ContentService} skips the 10\\,s background deferral.' + bg + ' Freezer probe: probe and diagnosis attempts with the client cached,'
           ' \\PhysSamsungFreezeDebounceS\\,s debounce (S25: each watched for at least \\PhysSamsungFreezeWindowS\\,s). Freezer off: Android~16'
-          + (' and~17 no longer print the setting; the Pixel~9 and Pixel~8a frozen trials show it on.' if A8['deploy'] else ' no longer prints the setting; the Pixel~9 frozen trials show it on.')
-          + (' The race uses the same seeded write schedule on every model; %s and %s matched the Pixel~8 trial by trial, by source, trial and seed:'
+          + (' and~17 no longer print the setting, and the Pixel~9 and Pixel~8a frozen trials show it on.' if A8['deploy'] else ' no longer prints the setting, and the Pixel~9 frozen trials show it on.')
+          + (' The race uses the same seeded write schedule on every model, and %s and %s matched the Pixel~8 trial by trial, by source, trial and seed:'
              ' reproducibility, not independent rates.' % (', '.join(same[:-1]), same[-1]) if S['same'][1] else '')
           + (' A stopped partial S25 race run (%d trial%s whose seeds repeat the full run) is excluded.' % (S['partial'], 's' * (S['partial'] != 1)) if S['partial'] else ''),
           'lrrrr', 'Measure & Galaxy~S25 & Pixel~9 & Pixel~8a & Pixel~8', rows, 'other-model trials', star=True)
 
     G25, B25, FL, LG, SO, rows = S['gaps'], S['boundary'], S['flags'], S['long'], S['screen'], []
     if G25:
-        rows.append(r'\mgroup{2}{Gaps (background client, late decision; \PhysSamsungGapUnits units, %s trials)}' % kn(sum(z['n'] for z in G25.values()), sum(z['att'] for z in G25.values())))
+        rows.append(r'\mgroup{2}{Gaps (background client, late decision, \PhysSamsungGapUnits units, %s trials)}' % kn(sum(z['n'] for z in G25.values()), sum(z['att'] for z in G25.values())))
         for g, z in G25.items():
             m = lambda p_: kn(*z['miss']['late', p_]) if z['miss']['late', p_] else 'n/a'
             rows.append('%s & missed: event-only %s, restart-aware %s, \\stamp %s\\\\' % (GAPNAME.get(g, g), m('ev'), m('evr'), m('lm')))
     if B25:
         wall = lambda m_, w: '/'.join(str(B25['wall_at'][m_, w, c]) for c in ('stale', 'fresh', 'undetermined'))
-        rows.append(r'\mgroup{2}{Action boundary (one unit; %d boundary-check changes over the planning window, %d in the band)}' % (S['bnd_changes'], len(B25['band'])))
-        rows += ['observation check; change before action & stale %s\\\\' % kn(*B25['k']('obs', 'before_action')),
-                 'boundary check; change before check & stale %s\\\\' % kn(*B25['k']('bnd', 'before_check')),
-                 'boundary check; change overlaps & at effect time %s (stale/fresh/undet.); later-read mismatch %s\\\\' % (wall('bnd', 'overlaps'), kn(*B25['k']('bnd', 'overlaps'))),
+        rows.append(r'\mgroup{2}{Action boundary (one unit, %d boundary-check changes over the planning window, %d in the band)}' % (S['bnd_changes'], len(B25['band'])))
+        rows += ['observation check, change before action & stale %s\\\\' % kn(*B25['k']('obs', 'before_action')),
+                 'boundary check, change before check & stale %s\\\\' % kn(*B25['k']('bnd', 'before_check')),
+                 'boundary check, change overlaps & at effect time %s (stale/fresh/undet.), later-read mismatch %s\\\\' % (wall('bnd', 'overlaps'), kn(*B25['k']('bnd', 'overlaps'))),
                  'check-to-effect, median & %.1f\\,ms (%d trials)\\\\' % (st.median(B25['cte']), len(B25['cte']))]
     if FL:
         rows.append(r'\mgroup{2}{Who sets the no-delay flag (one unit, %d cases, %d trials each)}' % (FL['cases'], FL['per_case']))
         rows += ['write through the Contacts provider (app or shell) & flagged %s\\\\' % kn(*FL['writes'][:2]),
-                 'app\\textquoteright s own notifyChange on the Contacts URI & flagged %s; flags as passed %s; median %s\\\\' % (kn(*FL['notify'][:2]), kn(*FL['kept']), dur(FL['notify'][2])),
-                 'Calendar, MediaStore, Settings writes; Calendar notifyChange & flagged %s\\\\' % kn(*FL['other'][:2])]
+                 'app\\textquoteright s own notifyChange on the Contacts URI & flagged %s, flags as passed %s, median %s\\\\' % (kn(*FL['notify'][:2]), kn(*FL['kept']), dur(FL['notify'][2])),
+                 'Calendar, MediaStore, Settings writes, and Calendar notifyChange & flagged %s\\\\' % kn(*FL['other'][:2])]
     if S['cflags'][0][1]:
         rows.append('every logged Contacts callback after a write through the provider & flagged %s, on %d units and %d builds\\\\'
                     % (kn(*S['cflags'][0]), len(S['cflags'][1]), len(S['cflags'][2])))
     if LG:
-        rows.append(r'\mgroup{2}{Long freezer window (one unit, %d samples; phases ran in this order on one process, so C and D start where B left it)}' % LG['n'])
+        rows.append(r'\mgroup{2}{Long freezer window (one unit, %d samples): phases ran in this order on one process, so C and D start where B left it}' % LG['n'])
         rows.append('frozen by Android (isFrozen or cgroup v2), all phases & %s samples\\\\' % kn(LG['android_frozen'], LG['n']))
         for i, ph in enumerate(LG['phases']):   # phases ran in this order on the same process, so later phases inherit earlier ones
             lab = '%s: screen %s%s' % ('ABCDEFGH'[i], 'off' if ph['off'] else 'on', ', battery saver' if ph['saver'] else '') + (', cached' if i == 0 else '')
             res = ('%.0f\\,s, in \\texttt{/frozen} %s samples' % (ph['secs'], kn(ph['in_v1'], ph['n'])) + (' (first at %.0f\\,s)' % ph['first_v1'] if ph['in_v1'] and i and not LG['phases'][i - 1]['in_v1'] else '')
-                   + ('; /proc state R in %s there' % kn(ph['running'], ph['in_v1']) if ph['in_v1'] else ''))
+                   + (', /proc state R in %s there' % kn(ph['running'], ph['in_v1']) if ph['in_v1'] else ''))
             rows.append('%s & %s\\\\' % (lab, res))
     if SO:
         rows.append(r'\mgroup{2}{Screen off, freshly started client (one unit, %d trials)}' % SO['n'])
@@ -1643,7 +1643,7 @@ def tables(gen, R):
     table(gen, 'tab_phys_s25.tex', 'Galaxy~S25, tests beyond callbacks and race, each on the unit and sample size given (no generalization beyond them).'
           ' Gaps and boundary use the rules of Tables~\\ref{tab:phys-gaps} and~\\ref{tab:phys-boundary}. Flag probe: first callback after a write'
           ' through a provider, or after an app\\textquoteright s own \\texttt{notifyChange} on the same URI. Long window and screen off: Android\\textquoteright s'
-          ' freezer (\\texttt{isFrozen}, cgroup v2) against Samsung\\textquoteright s cgroup v1 freezer group \\texttt{/frozen}; whether that group holds'
+          ' freezer (\\texttt{isFrozen}, cgroup v2) against Samsung\\textquoteright s cgroup v1 freezer group \\texttt{/frozen}. Whether that group holds'
           ' callbacks was not tested.',
           'll', 'Test & Result', rows, 'S25 tests', star=True)
 
@@ -1652,34 +1652,34 @@ def tables(gen, R):
     C8, FG8, H8, DZ8 = (A8[k] for k in ('cost', 'fg', 'host', 'doze'))
     EMU = {'contacts': ('Contacts', True), 'media': ('Media', True), 'calendar': ('Calendar', False), 'settings': ('Settings', False), 'files': ('Files', True)}
     if C8:
-        rows.append(r'\mgroup{2}{Per-use cost (one unit, %d decisions; each round changes one source or none; median ms; emulator: Table~\ref{tab:cost})}' % A8['cost_n'])
+        rows.append(r'\mgroup{2}{Per-use cost (one unit, %d decisions, one source or none changed per round, median ms, emulator: Table~\ref{tab:cost})}' % A8['cost_n'])
         for s, z in C8.items():
             e, val = EMU[s]
             sc = ('\\stamp %.1f unchanged, %.1f after a change' % (z['unchanged'], z['changed']) if z['stamp'] else
                   '\\stamp answers \\Unknown (no stamp) in %.1f' % max(z['unchanged'], z['changed']))
-            rows.append('%s & refresh of one fact %.1f; %s; emulator: refresh \\CostRef%s%s\\\\' % (SRCNAME[s], z['refresh'], sc, e, ', validate \\CostVal%s' % e if val else ''))
+            rows.append('%s & refresh of one fact %.1f / %s / emulator: refresh \\CostRef%s%s\\\\' % (SRCNAME[s], z['refresh'], sc, e, ', validate \\CostVal%s' % e if val else ''))
     if FG8:
-        rows.append(r'\mgroup{2}{Foreground-service cost (one unit, %s windows of %.0f\,s with %.0f changes each; medians; Table~\ref{tab:fgcost})}'
+        rows.append(r'\mgroup{2}{Foreground-service cost (one unit, %s windows of %.0f\,s with %.0f changes each, medians, Table~\ref{tab:fgcost})}'
                     % (' and '.join(str(z['n']) for z in FG8.values()), st.median(z['window_s'] for z in FG8.values()), st.median(z['changes'] for z in FG8.values())))
         for m, nm in (('bg', 'Background (cached)'), ('fg', 'Foreground service')):
             if m in FG8:
                 z = FG8[m]
-                rows.append('%s & CPU %.2f\\,s, PSS %.1f\\,MB, \\texttt{oom\\_score\\_adj} %s; BatteryStats estimate %s (listed in %s windows)\\\\'
+                rows.append('%s & CPU %.2f\\,s, PSS %.1f\\,MB, \\texttt{oom\\_score\\_adj} %s, BatteryStats estimate %s (listed in %s windows)\\\\'
                             % (nm, z['cpu_s'], z['pss_mb'], span(z['adj']), sci(z['power']) + '\\,mAh' if z['power'] is not None else 'not listed', kn(z['listed'], z['n'])))
     if H8:
-        rows.append(r'\mgroup{2}{Unbatched host agent over adb (one unit, %d decisions of %d facts; one adb call per read, median %.1f\,s per content query; Table~\ref{tab:host})}'
+        rows.append(r'\mgroup{2}{Unbatched host agent over adb (one unit, %d decisions of %d facts, one adb call per read, median %.1f\,s per content query, Table~\ref{tab:host})}'
                     % (H8['n'], H8['facts'], H8['query_ms'] / 1000))
         for ch, nm in ((True, 'One change'), (False, 'No change')):
             if ch in H8['cases']:
                 z = H8['cases'][ch]
-                rows.append('%s (%d) & global %.1f\\,s, \\stamp %.1f\\,s (ratio %.2f, faster in %s); %.1f facts re-read (mean)%s\\\\'
+                rows.append('%s (%d) & global %.1f\\,s, \\stamp %.1f\\,s (ratio %.2f, faster in %s), %.1f facts re-read (mean)%s\\\\'
                             % (nm, z['n'], z['gl'] / 1000, z['ev'] / 1000, z['ev'] / z['gl'], kn(z['faster'], z['n']), z['reread'],
-                               '; changed facts missed %s' % kn(z['missed'], z['changed']) if z['changed'] else ''))
+                               ', changed facts missed %s' % kn(z['missed'], z['changed']) if z['changed'] else ''))
     if DZ8:
-        rows.append(r'\mgroup{2}{Verified long Doze (%d units, %s valid trials; deep idle at both change batches, client cgroup not frozen at either; Table~\ref{tab:gaps})}'
+        rows.append(r'\mgroup{2}{Verified long Doze (%d units, %s valid trials, deep idle at both change batches, client cgroup not frozen at either, Table~\ref{tab:gaps})}'
                     % (DZ8['units'], kn(DZ8['n'], DZ8['att'])))
         if DZ8['n']:
-            rows.append('Process and callbacks & survived %s; first callback from %.2f to %.2f\\,s; Doze held at least %.1f\\,min\\\\'
+            rows.append('Process and callbacks & survived %s, first callback from %.2f to %.2f\\,s, Doze held at least %.1f\\,min\\\\'
                         % (kn(DZ8['survived'], DZ8['n']), min(DZ8['fcl']), max(DZ8['fcl']), DZ8['span_min']))
             m = lambda ph, p: kn(*DZ8['miss'][ph, p]) if DZ8['miss'][ph, p] else 'n/a'
             rows += ['%s decision & missed: event-only %s, restart-aware %s, \\stamp %s\\\\' % (ph.title(), m(ph, 'ev'), m(ph, 'evr'), m(ph, 'lm')) for ph in ('early', 'late')]
@@ -1696,7 +1696,7 @@ def tables(gen, R):
                                + [g(z[k]) for k in ('vc', 'vcc', 'vts', 'rc', 'vm', 'vmc', 'rm')] + [g(z['cte'], '%g')]) + '\\\\')
     F, lv = SC8.get('fit'), list(SC8.get('levels', {}).values())
     table(gen, 'tab_phys_eighta_scale.tex', 'Pixel~8a, Android~17, one unit: cost versus source size with the columns and rules of Table~\\ref{tab:scale} (medians, ms)'
-          + ('; per level %d decisions, half after a change, and %d boundary checks whose effect is a Contacts row' % (lv[0]['n'], lv[0]['acts']) if lv else '')
+          + (', with, per level, %d decisions (half after a change) and %d boundary checks whose effect is a Contacts row' % (lv[0]['n'], lv[0]['acts']) if lv else '')
           + ('. A least-squares fit of check-to-effect on raw contacts over the %d boundary trials of the Contacts levels gives %.1f\\,ms per 1{,}000 raw contacts plus %.1f\\,ms ($R^2=%.2f$).'
              % (F['n'], F['slope'], F['intercept'], F['rsq']) if F else '.'),
           'rrrrrrrrrr', 'Raw contacts & Images & C.\\ val. & C.\\ val.\\,$\\Delta$ & C.\\ val.\\ TS & C.\\ refresh & M.\\ val. & M.\\ val.\\,$\\Delta$ & M.\\ refresh & Check$\\to$effect',
@@ -2216,7 +2216,7 @@ def self_check():
                      'PhysTaskWindowWrong': '1/2', 'PhysTaskChangedShare': '50\\%', 'PhysTaskFastHitsSmall': '1/1', 'PhysTaskFastHitsLarge': '1/2'}, w
         tt = tab('tab_phys_task.tex')
         assert 'Bracket & 40.0 & 32.0 (1) & 48.0 (1) & 0 & 1 & never\\\\' in tt and 'Bracket & 97.0 & 52.0 (2) & 141.0 (2) & 0 & 1 & 84\\%\\\\' in tt, tt   # means: 84, medians would give 83
-        assert 'one unit, one run: photo-album task' in tt and '10/53 and 201/10{,}015 album/volume images; 2 to 4 steps per size' in tt, tt
+        assert 'one unit, one run: photo-album task' in tt and '10/53 and 201/10{,}015 album/volume images, 2 to 4 steps per size' in tt, tt
         assert 'volume of 10{,}015}' in tt and 'Protocol and wrong-list timing are in the text.' in tt and '\t' not in tt, tt
         assert all(m0[k][1] is None for k in w) and '\\PhysTBD{photo-album task steps}' in (write(D, gen), tab('tab_phys_task.tex'))[1]   # no task data: TBD
     print('analyze_phys self-check ok')

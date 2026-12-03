@@ -1,5 +1,5 @@
 \section{Implementation}
 \label{sec:impl}
-The main client targets API~33; bound-assistant and FGS fixtures target 35. It registers observers, persists memory via atomic rename and evaluates policies before the comparison read; mutations use public APIs with test-granted permissions.
+The main client targets API~33, while bound-assistant and FGS fixtures target 35. It registers observers, persists memory via atomic rename and evaluates policies before the comparison read. Mutations use public APIs with test-granted permissions.
 
 The client implements \stamp and strict \sys with schema-v4 certificates, a loopback helper and a separate-process transactional SQLite provider obeying its managed contract. Seeded drivers log process state, APK/source hashes, failures and exclusions. A separate Python oracle checks certificates without invoking Java verdict logic. The artifact retains cohort sources, separates summed-call costs from measured task runs, and includes raw per-trial phone logs (unit, build, run IDs), exclusions and scripts regenerating every table and number.

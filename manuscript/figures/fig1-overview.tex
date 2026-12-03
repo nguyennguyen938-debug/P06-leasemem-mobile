@@ -128,6 +128,6 @@
     ($(unk.east)+(0.12,0)$) to ($(ref.west)+(-0.12,0)$);
 \end{tikzpicture}
 \caption{Cached-fact timeline across a lifecycle gap and return. Certifying a snapshot does not close the check-to-effect gap. Icons: Twemoji (CC-BY 4.0).}
-\Description{Three-stage vertical timeline. Remember: a mobile agent saves Dana's phone number with its query and stamp. Away: the agent process may stop, freeze or be killed while another app edits Dana's contact, leaving the change notice late, held or lost. Return: the agent faces three separate questions, namely whether anything changed (a notice is not proof), whether value and stamp match one snapshot (read order matters), and whether the fact stays true at action time (a check-to-effect gap remains). Under a contract the client certifies the snapshot; otherwise it returns UNKNOWN and refreshes.}
+\Description{Three-stage vertical timeline. Remember: a mobile agent saves Dana's phone number with its query and stamp. Away: the agent process may stop, freeze or be killed while another app edits Dana's contact, leaving the change notice late, held or lost. Return: the agent faces three separate questions, namely whether anything changed (a notice is not proof), whether value and stamp match one snapshot (read order matters), and whether the fact stays true at action time (a check-to-effect gap remains). Under a contract the client certifies the snapshot. Otherwise it returns UNKNOWN and refreshes.}
 \label{fig:overview}
 \end{figure}
